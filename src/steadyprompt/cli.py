@@ -4,7 +4,7 @@ import asyncio
 import os
 import sys
 import traceback
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from enum import IntEnum
 from importlib.resources import files
@@ -17,7 +17,7 @@ from rich.text import Text
 
 from steadyprompt import __version__
 from steadyprompt.config import Config, ConfigError, load_config
-from steadyprompt.models import PromptVersion, Run, Suite
+from steadyprompt.models import PromptVersion, Run, Sample, Suite
 from steadyprompt.providers.base import Provider
 from steadyprompt.providers.prices import DEFAULT_MAX_TOKENS, cost_ceiling
 from steadyprompt.reporters.json import to_json
@@ -54,6 +54,7 @@ BaselineOption = Annotated[
     str | None, typer.Option(help="Git branch, tag or commit to compare with.")
 ]
 BudgetOption = Annotated[int | None, typer.Option(min=1, help="The most calls to make.")]
+HtmlOption = Annotated[str | None, typer.Option("--html", help="Write an HTML report here.")]
 JsonOption = Annotated[str | None, typer.Option("--json", help="Write JSON here. - for stdout.")]
 
 
@@ -88,14 +89,35 @@ def _load(
     return suite, *versions
 
 
+def _write_file(target: str, text: str) -> None:
+    try:
+        Path(target).write_text(text, encoding="utf-8", errors="replace", newline="\n")
+    except OSError as error:
+        _fail(f"cannot write {target}: {error}")
+
+
 def _write_json(run: Run | None, target: str | None) -> None:
     if target == "-":
         typer.echo(to_json(run))
     elif target is not None:
-        try:
-            Path(target).write_text(to_json(run) + "\n", encoding="utf-8")
-        except OSError as error:
-            _fail(f"cannot write {target}: {error}")
+        _write_file(target, to_json(run) + "\n")
+
+
+def _write_html(run: Run, samples: Iterable[Sample], target: str | None, console: Console) -> None:
+    if target is None:
+        return
+    # Imported here because most commands do not need the template engine.
+    from steadyprompt.reporters.html import to_html
+
+    _write_file(target, to_html(run, samples))
+    console.print(Text(f"  HTML report: {clean(target, console)}"), soft_wrap=True)
+
+
+def _check_folders(*targets: str | None) -> None:
+    """Catches a mistyped folder before any money is spent."""
+    for target in targets:
+        if target not in (None, "-") and not Path(target).parent.is_dir():
+            _fail(f"cannot write {target}: the folder does not exist")
 
 
 def _past_cost_per_call(model: str) -> float | None:
@@ -192,6 +214,7 @@ def run(
     suite_path: SuiteArgument = DEFAULT_SUITE,
     baseline: BaselineOption = None,
     budget: BudgetOption = None,
+    html_target: HtmlOption = None,
     json_target: JsonOption = None,
     fail_on_inconclusive: Annotated[
         bool, typer.Option("--fail-on-inconclusive", help="Exit with 3 if any test is unclear.")
@@ -206,10 +229,13 @@ def run(
 ) -> None:
     """Compare the changed prompt with the approved one."""
     console = _console(stderr=json_target == "-")
+    _check_folders(html_target, json_target)
     suite, approved, changed = _load(suite_path, baseline, budget)
     if approved.content_hash == changed.content_hash and not force:
         text = f"Nothing has changed since {approved.source}, so no calls were made."
         console.print(Text(clean(text, console)))
+        if html_target is not None:
+            console.print(Text("There is nothing to compare, so no HTML report was written."))
         _write_json(None, json_target)
         return
     print_estimate(suite, approved, changed, console)
@@ -228,6 +254,7 @@ def run(
                         on_progress=reports.append,
                     )
                 )
+            samples = store.samples(finished.id)
     except StoreError as error:
         _fail(str(error))
     except KeyboardInterrupt:
@@ -235,6 +262,7 @@ def run(
         raise typer.Exit(Exit.NOT_COMPLETED) from None
     console.print()
     print_run(finished, console)
+    _write_html(finished, samples, html_target, console)
     _write_json(finished, json_target)
     code = {
         Outcome.CLEAR: Exit.OK,
@@ -261,6 +289,7 @@ def check(
 @app.command()
 def report(
     run_id: Annotated[str | None, typer.Argument(help="Defaults to the latest run.")] = None,
+    html_target: HtmlOption = None,
     json_target: JsonOption = None,
 ) -> None:
     """Show a stored run again, with examples of failing outputs."""
@@ -278,6 +307,7 @@ def report(
         _fail(str(error))
     print_run(stored, console, suggest_report=False)
     print_examples(stored, samples, console)
+    _write_html(stored, samples, html_target, console)
     _write_json(stored, json_target)
 
 

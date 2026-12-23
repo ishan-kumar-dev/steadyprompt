@@ -1,0 +1,120 @@
+{% macro percent(rate) %}{{ "%.0f%%" | format(rate * 100) }}{% endmacro %}
+{% macro points(value) %}{{ ("%+.0f" | format(value * 100)).replace("-", "−") }}{% endmacro %}
+{# Drawn rather than typed: fonts disagree about how these symbols look. #}
+{% macro icon(tone) %}<svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
+{%- if tone == "worse" %}<path d="M3 3l10 10M13 3L3 13"/>
+{%- elif tone == "clear" %}<path d="M2 8.5l4 4L14 4"/>
+{%- elif tone == "better" %}<path d="M8 3l5.5 10h-11z" fill="var(--tone)"/>
+{%- else %}<path d="M4.5 5.5a3.5 3.5 0 1 1 5 3.2Q8 9.4 8 10.5M8 12.4v2.6"/>
+{%- endif %}</svg>{% endmacro %}
+{% macro outputs(groups) %}
+{% for o in groups %}
+<div class="output">
+  <p>{{ o.detail }}{% if o.times > 1 %} ({{ o.times }} times){% endif %}</p>
+  <pre tabindex="0">{{ o.text or "(empty)" }}</pre>
+</div>
+{% endfor %}
+{% endmacro %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src '{{ script_hash }}'">
+<title>{{ title }}: {{ suite }}</title>
+<style>{% include "report.css" %}</style>
+</head>
+<body>
+<a class="skip" href="#tests">Skip to the tests</a>
+<div class="wrap">
+<header class="verdict {{ tone }}">
+  <span class="verdict-mark">{{ icon(tone) }}</span>
+  <h1>{{ title }}</h1>
+  <div class="verdict-text">
+    {% for line in lines %}<p>{{ line }}</p>{% endfor %}
+  </div>
+  <dl class="facts">
+    {% for name, value in facts %}<div><dt>{{ name }}</dt><dd>{{ value }}</dd></div>{% endfor %}
+  </dl>
+</header>
+<main>
+<section aria-labelledby="changed">
+  <h2 id="changed">What changed</h2>
+  <p class="note">{{ change_note }}</p>
+  {% for part in diffs %}
+  {% if diffs | length > 1 %}<h3 class="part">{{ part.name }}</h3>{% endif %}
+  <div class="diff" role="region" aria-label="{{ part.name }}"><div class="diff-lines">
+    {%- for sign, kind, text in part.lines %}<span class="diff-line {{ kind }}" data-sign="{{ sign }}">{{ text }}</span>{% endfor -%}
+  </div></div>
+  {% endfor %}
+</section>
+
+<section aria-labelledby="tests">
+  <h2 id="tests" tabindex="-1">Tests</h2>
+  <div class="controls" hidden>
+    <div class="filters" role="group" aria-label="Show">
+      {% for key, label, count in filters %}
+      <button type="button" data-filter="{{ key }}" aria-pressed="{{ 'true' if key == 'all' else 'false' }}">{{ label }} <span class="count">{{ count }}</span></button>
+      {% endfor %}
+    </div>
+    <div class="search"><label class="unseen" for="search">Find a test</label><input id="search" type="search" placeholder="Find a test" autocomplete="off"></div>
+  </div>
+  <p class="unseen" id="status" role="status"></p>
+  <div class="tests">
+    <div class="scale" aria-hidden="true">
+      <span>Test</span><span>Pass rate</span>
+      <span class="ruler"><span class="ruler-title">worse ← change in points → better</span>
+        {% for at, label in [(0, "−100"), (25, "−50"), (50, "0"), (75, "+50"), (100, "+100")] %}<span class="tick" style="left:{{ at }}%">{{ label }}</span>{% endfor %}
+      </span>
+      <span>Result</span><span></span>
+    </div>
+    {% for t in tests %}
+    <details class="test {{ t.tone }}" data-verdict="{{ t.tone }}" data-name="{{ t.name }}">
+      <summary class="row">
+        <span class="name">{{ t.name }}</span>
+        {% if t.change is not none %}
+        <span class="rates"><span class="unseen">from</span> {{ percent(t.before) }} <span aria-hidden="true">→</span><span class="unseen">to</span> {{ percent(t.after) }}</span>
+        {% else %}<span class="rates">No runs</span>{% endif %}
+        <span class="plot">
+          {% if t.interval %}
+          <span class="range" style="left:{{ "%.2f" | format(50 + t.interval.low * 50) }}%;right:{{ "%.2f" | format(50 - t.interval.high * 50) }}%"></span>
+          <span class="point" style="left:{{ "%.2f" | format(50 + t.change * 50) }}%"></span>
+          {% endif %}
+        </span>
+        <span class="state tone">{{ icon(t.tone) }} {{ t.verdict }}</span>
+        <span class="more" aria-hidden="true"></span>
+      </summary>
+      <div class="detail">
+        <dl class="pairs">
+          {% if t.interval %}<dt>Change</dt><dd>{{ points(t.change) }} points, likely between {{ points(t.interval.low) }} and {{ points(t.interval.high) }}</dd>{% endif %}
+          <dt>Passed</dt><dd>{{ t.before_count }} before, {{ t.after_count }} after</dd>
+          {% if t.errors %}<dt>Errors</dt><dd>{{ t.errors }}</dd>{% endif %}
+          {% if t.stopped %}<dt>Why it stopped</dt><dd>{{ t.stopped }}</dd>{% endif %}
+          {% for name, value in t.inputs %}<dt>{{ name }}</dt><dd>{{ value }}</dd>{% endfor %}
+          <dt>Must pass</dt><dd>{{ t.rules | join("; ") }}</dd>
+        </dl>
+        {% if t.failing %}
+        <div class="sides">
+          <div><h3>Failing after the change</h3>{{ outputs(t.failing) }}</div>
+          {% if t.passing %}<div><h3>Passing before the change</h3>{{ outputs(t.passing) }}</div>{% endif %}
+        </div>
+        {% else %}<p class="note">{{ t.no_examples }}</p>{% endif %}
+      </div>
+    </details>
+    {% endfor %}
+    <div class="empty" hidden><p>No tests match.</p><button type="button" id="reset">Show all tests</button></div>
+  </div>
+</section>
+
+<section aria-labelledby="reading">
+  <h2 id="reading">How to read this</h2>
+  <dl class="reading">
+    {% for tone, term, meaning in guide %}<div><dt{% if tone %} class="{{ tone }}"{% endif %}>{% if tone %}{{ icon(tone) }} {% endif %}{{ term }}</dt><dd>{{ meaning }}</dd></div>{% endfor %}
+  </dl>
+</section>
+</main>
+<footer>Run {{ run_id }}, {{ started }}. Made with steadyprompt {{ version }}. This file may contain your prompts and model outputs.</footer>
+</div>
+<script>{{ script }}</script>
+</body>
+</html>

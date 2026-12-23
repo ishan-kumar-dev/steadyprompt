@@ -9,3 +9,4 @@ dist/
 .env.*
 .steadyprompt/
 .claude/settings.local.json
+design/pages/

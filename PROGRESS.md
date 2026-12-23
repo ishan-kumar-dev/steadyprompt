@@ -2,12 +2,12 @@
 
 **Project:** Prompt regression testing tool (`steadyprompt`)
 **Plan:** [docs/plans/2026-12-23-prompt-regression-tool.md](docs/plans/2026-12-23-prompt-regression-tool.md)
-**Status:** Phase 3 built. The command works end to end against a local stand-in for the Claude API. Two checks need a person: a live call, and a timed first use.
+**Status:** Phase 4 built. Phase 3 still has two checks that need a person: a live call, and a timed first use.
 **Last updated:** 2026-12-23
 
 ## Next
 1. Finish tasks 11, 16 and 17: run against the live API, and time someone new to the tool (target: under 10 minutes)
-2. Phase 4: task 18 (visual design, user review), then 19 and 20
+2. Phase 5: task 21 (GitHub Action), which needs a GitHub test repository
 
 ## Phases
 
@@ -43,9 +43,9 @@
 - [ ] 17. `init` and quickstart: built, first-use timing not yet done
 
 ### Phase 4: HTML report
-- [ ] 18. Visual design (user review)
-- [ ] 19. HTML reporter
-- [ ] 20. Connect to the CLI
+- [x] 18. Visual design (approved 2026-12-23)
+- [x] 19. HTML reporter
+- [x] 20. Connect to the CLI
 
 ### Phase 5: GitHub Action
 - [ ] 21. Action
@@ -80,6 +80,7 @@
 | 2026-12-23 | `run` makes no calls when the prompt is unchanged, unless `--force` is given | Avoids paying to compare a prompt with itself |
 | 2026-12-23 | A low budget triggers a warning with the simulated detection rate | Users should know what they give up before spending |
 | 2026-12-23 | SciPy is a test-only dependency | Importing it doubled the start-up time; results are identical without it |
+| 2026-12-23 | Approved: replace "No drop of 30+ points" with "No large drop found" on every surface | In a check of 12 simulated suites, half of the passing tests had a 95% interval reaching past -30, because the verdict accepts about a 1 in 10 miss rate |
 
 ## Known limits
 - `run` takes several seconds to start on the development machine, mostly loading the Anthropic SDK (about 9 seconds when measured).
@@ -97,3 +98,5 @@
 - **2026-12-23:** Phase 1: built the domain models, both sequential methods, correction and stopping policy. The simulation gate returned GO.
 - **2026-12-23:** Phase 2: built suite loading, git baselines, the provider interface, the Claude adapter, graders, storage and the runner. Planning time for 20 tests cut from 6.6s to 0.6s with identical designs.
 - **2026-12-23:** Phase 3: built terminal and JSON output, budget estimates, live progress, the `init`, `check`, `run` and `report` commands, and the README.
+- **2026-12-23:** Task 18: designed the HTML report. Four review pages are built from real engine runs by `design/preview.py`.
+- **2026-12-23:** Tasks 18 to 20: design and wording approved, HTML reporter built, `--html` added to `run` and `report`.

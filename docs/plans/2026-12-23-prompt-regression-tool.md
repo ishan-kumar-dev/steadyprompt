@@ -36,7 +36,7 @@ The spec leaves these open.
 |---|---|---|
 | D1 | What does "90% detected" mean? | For one test falling from 90% to 60% in a 20-test suite, that test is reported regressed at least 90% of the time. Other starting rates and suite sizes are also reported. |
 | D2 | What is a false alarm? | Any "regressed" verdict in a suite where nothing changed. False "improved" verdicts are measured and shown separately, since they never block. |
-| D3 | "No regression detected" or "inconclusive"? | **No regression detected:** the data rules out a drop of 30 points or more (configurable margin). **Inconclusive:** the budget ran out before either conclusion was reached. |
+| D3 | "No regression detected" or "inconclusive"? | **No regression detected:** the test looked for a drop of 30 points or more (configurable margin) and did not find one. **Inconclusive:** the budget ran out before either conclusion was reached. |
 | D4 | What is the "confidence level"? | The suite-wide error rate (default 5%), plus an interval for each test's change in pass rate. It is not described as "the probability that the prompt got worse". |
 | D5 | What is the 40% saving measured against? | A fixed-run design with the same error rate, detection rate and multiple-comparison correction. |
 | D6 | Where does the baseline come from? | A git ref (default `main`) or a file path. It is re-run fresh, with runs interleaved with the candidate's, so model drift affects both equally. |
@@ -147,7 +147,7 @@ tests:
 |---|---|---|---|
 | Regressed | `✗` | red | "Got worse" |
 | Improved | `▲` | blue | "Got better" |
-| No regression detected | `✓` | green | "No drop of 30+ points" |
+| No regression detected | `✓` | green | "No large drop found" |
 | Inconclusive | `?` | amber | "Not enough evidence" |
 
 ASCII symbols are used when the terminal lacks Unicode. `NO_COLOR` is respected.
@@ -176,7 +176,7 @@ ASCII symbols are used when the terminal lacks Unicode. `NO_COLOR` is respected.
   ✗ refund-request     92% → 58%   change -34 pts  [-52, -14]
   ? angry-customer     80% → 70%   not enough evidence
 
-  ✓ 18 tests: no drop of 30+ points
+  ✓ 18 tests: no large drop found (30+ points)
 
   1,180 of 1,500 calls used · $1.42 · 5% suite-wide error rate
   Next: steadyprompt report 7f3a --html   to see failing outputs

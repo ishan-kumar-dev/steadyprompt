@@ -87,7 +87,7 @@ def test_a_regression_leads_and_is_explained_in_plain_language() -> None:
     assert "Got better" in text
     # Tests without a problem are counted, not listed.
     assert "address-change" not in text
-    assert "1 test: no drop of 30+ points" in text
+    assert "1 test: no large drop found (30+ points)" in text
     assert "1,180 calls" in text
     assert "$1.42" in text
     assert "5% suite-wide error rate" in text

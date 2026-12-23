@@ -11,7 +11,7 @@ For each test, every run is a pass or a fail.
 | `p_b`, `p_c` | True pass rate of the baseline and the candidate | unknown |
 | `drop` | `p_b - p_c`; positive means worse | unknown |
 | `m` | Number of tests in the suite, fixed before the run | from suite |
-| `margin` | Drop that must be ruled out | 0.30 |
+| `margin` | Drop the test is built to catch | 0.30 |
 | `alpha` | Suite-wide false-alarm limit | 0.05 |
 | `beta` | Missed-regression limit for each test | 0.10 |
 | `n_max` | Most runs per version for one test | calculated |

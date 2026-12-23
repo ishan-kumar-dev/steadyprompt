@@ -36,7 +36,7 @@ steadyprompt run
 steadyprompt report
 ```
 
-The example's changed prompt forgets to ask for JSON, so you should see a regression. `report` shows the failing outputs. Put the JSON instruction back in `prompts/triage.yaml` and run again.
+The example's changed prompt forgets to ask for JSON, so you should see a regression. `report` shows the failing outputs. Add `--html report.html` to `run` or `report` for a page you can share. Put the JSON instruction back in `prompts/triage.yaml` and run again.
 
 ## Use it on your own prompt
 
@@ -81,7 +81,7 @@ With `ref`, the approved prompt is read from that git branch, tag or commit. You
 |---|---|
 | ✗ Got worse | Strong evidence of a drop. It may be smaller than 30 points. |
 | ▲ Got better | Strong evidence of an improvement. |
-| ✓ No drop of 30+ points | A large drop has been ruled out. A smaller one is still possible. |
+| ✓ No large drop found | The test looked for a drop of 30 points or more and did not find one. It can miss about 1 to 2 in 10 drops that size, and smaller ones more often. |
 | ? Not enough evidence | The runs or the budget ran out first. |
 
 If nothing got worse, the chance of any false alarm in the whole suite is at most 5%. In simulation, a test falling from 90% to 60% is caught about 90% of the time. From an 80% or 50% starting point it is about 82%, and smaller drops are often missed. See [the measurements](docs/simulation-results.md).
@@ -97,7 +97,7 @@ You can change these limits in the suite file with `margin` (0.30), `alpha` (0.0
 | `steadyprompt run` | Compare the two versions |
 | `steadyprompt report [run]` | Show a stored run again |
 
-Useful options for `run`: `--baseline`, `--budget`, `--json`, `--fail-on-inconclusive`, `--no-store-outputs`.
+Useful options for `run`: `--baseline`, `--budget`, `--html`, `--json`, `--fail-on-inconclusive`, `--no-store-outputs`.
 
 | Exit code | Meaning |
 |---|---|
@@ -109,4 +109,4 @@ Useful options for `run`: `--baseline`, `--budget`, `--json`, `--fail-on-inconcl
 
 ## Privacy
 
-Prompts and outputs are stored in `.steadyprompt/` in the folder where you run the command, and nowhere else. The folder is kept out of git. Use `--no-store-outputs` to keep only the grades.
+Prompts and outputs are stored in `.steadyprompt/` in the folder where you run the command, and nowhere else. The folder is kept out of git. Use `--no-store-outputs` to keep only the grades. HTML and JSON reports can contain your prompts and outputs too, so take care where you share them.

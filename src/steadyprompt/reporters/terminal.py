@@ -1,7 +1,5 @@
 """Results for people, in a terminal or a plain log."""
 
-import re
-import unicodedata
 from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -11,16 +9,19 @@ from rich.table import Table
 from rich.text import Text
 
 from steadyprompt.models import Run, Sample, TestResult, Verdict, VersionRole
-from steadyprompt.reporters.summary import Outcome, Summary, cost_text, summarise, verdict_text
+from steadyprompt.reporters.summary import (
+    Outcome,
+    Summary,
+    cost_text,
+    safe_text,
+    summarise,
+    verdict_text,
+)
 
 EXAMPLES_PER_TEST = 3
 _EXAMPLE_LENGTH = 500
 _NARROW = 70
 
-_ESCAPES = re.compile(
-    r"(?:\x1b\[|\x9b)[0-?]*[ -/]*[@-~]"  # colours and cursor movement
-    r"|(?:\x1b\]|\x9d)[^\x07\x1b\x9c]*(?:\x07|\x1b\\|\x9c)?"  # window titles and links
-)
 _STYLES = {
     Verdict.REGRESSED: "red",
     Verdict.IMPROVED: "blue",
@@ -60,19 +61,8 @@ def symbols(console: Console) -> Symbols:
 
 
 def clean(text: str, console: Console) -> str:
-    """Text that cannot control the terminal, reorder its characters or fail to print."""
-    text = _ESCAPES.sub("", text).replace("\r\n", "\n")
-    kept = "".join(
-        c
-        for c in text
-        if c in "\n\t"
-        or not (
-            unicodedata.category(c) in ("Cc", "Cs")
-            or "\u202a" <= c <= "\u202e"
-            or "\u2066" <= c <= "\u2069"
-        )
-    )
-    return kept.encode(console.encoding, "replace").decode(console.encoding)
+    """Text that is safe to show and that this terminal can print."""
+    return safe_text(text).encode(console.encoding, "replace").decode(console.encoding)
 
 
 def _count(number: int, noun: str = "test") -> str:
@@ -117,10 +107,10 @@ def _change(result: TestResult) -> str:
     return f"{(after - before) * 100:+.0f} pts [{low:.0f}, {high:.0f}]"
 
 
-def _explanation(result: TestResult, margin: float) -> str:
+def _explanation(result: TestResult) -> str:
     if result.stopping_reason == "api_errors":
         return "Too many API errors"
-    return verdict_text(result.verdict, margin)
+    return verdict_text(result.verdict)
 
 
 def _print_tests(run: Run, summary: Summary, marks: Symbols, console: Console) -> None:
@@ -136,7 +126,7 @@ def _print_tests(run: Run, summary: Summary, marks: Symbols, console: Console) -
             name = clean(result.test_id, console)
             console.print(Text(f"{marks.of(result.verdict)} {name}", style=style))
             details = (
-                _explanation(result, run.suite.margin),
+                _explanation(result),
                 _rates(result, marks),
                 _change(result),
             )
@@ -155,12 +145,13 @@ def _print_tests(run: Run, summary: Summary, marks: Symbols, console: Console) -
                 Text(clean(result.test_id, console)),
                 Text(_rates(result, marks)),
                 Text(_change(result)),
-                Text(_explanation(result, run.suite.margin), style=style),
+                Text(_explanation(result), style=style),
             )
         console.print(table)
     safe = len(summary.groups[Verdict.NO_REGRESSION])
     if safe:
-        phrase = verdict_text(Verdict.NO_REGRESSION, run.suite.margin).lower()
+        phrase = verdict_text(Verdict.NO_REGRESSION).lower()
+        phrase += f" ({run.suite.margin * 100:.0f}+ points)"
         console.print(Text(f"  {marks.safe} {_count(safe)}: {phrase}", style="green"))
 
 

@@ -247,3 +247,35 @@ def test_live_progress_works_on_limited_terminals(
     console = Console(file=stream, force_terminal=True, legacy_windows=False)
     with cli._progress(console) as reports:
         reports.append(Progress(calls=1, cost_usd=0.5, decided=0, tests=1))
+
+
+def test_html_can_be_written_by_run_and_report(use: Use, folder: Path) -> None:
+    use(rates(1, 0))
+    result = run("run", "--html", "a.html")
+    assert result.exit_code == 1, result.output
+    assert "a.html" in result.output
+    assert run("report", "--html", "b.html").exit_code == 0
+    first, second = ((folder / f).read_text(encoding="utf-8") for f in ("a.html", "b.html"))
+    assert "Regression confirmed" in first
+    assert first == second
+
+
+@pytest.mark.parametrize("option", ["--html", "--json"])
+def test_an_unwritable_target_is_caught_before_spending(
+    option: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def forbidden() -> None:
+        raise AssertionError("no calls should be made")
+
+    monkeypatch.setattr(cli, "make_provider", forbidden)
+    result = run("run", option, "missing/out.file")
+    assert result.exit_code == 2
+    assert "missing" in result.stderr
+
+
+def test_an_unchanged_prompt_says_no_html_was_written(folder: Path) -> None:
+    (folder / "new.yaml").write_text((folder / "old.yaml").read_text(), encoding="utf-8")
+    result = run("run", "--html", "out.html")
+    assert result.exit_code == 0
+    assert "no HTML report" in result.output
+    assert not (folder / "out.html").exists()
