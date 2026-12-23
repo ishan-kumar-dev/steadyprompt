@@ -2,7 +2,12 @@ import numpy as np
 import pytest
 
 from steadyprompt.models import Counts, Verdict
-from steadyprompt.stats.policy import ComparisonPlan, plan_comparison
+from steadyprompt.stats.policy import (
+    ComparisonPlan,
+    budget_detection,
+    plan_comparison,
+    typical_calls,
+)
 
 
 @pytest.fixture(scope="module")
@@ -93,3 +98,22 @@ def test_interval_describes_candidate_minus_baseline(plan: ComparisonPlan) -> No
     interval = plan.interval(counts(0.9, look), counts(0.3, look))
     assert interval.low < -0.6 < interval.high < 0
     assert np.isfinite([interval.low, interval.high]).all()
+
+
+def test_ample_budget_keeps_full_detection(plan: ComparisonPlan) -> None:
+    most = 2 * 20 * plan.design.looks[-1]
+    assert budget_detection(plan, 20, 0.30, most) == pytest.approx(plan.detection, abs=0.02)
+
+
+def test_detection_falls_with_the_budget(plan: ComparisonPlan) -> None:
+    first_look = 2 * 20 * plan.design.looks[0]
+    found = [budget_detection(plan, 20, 0.30, calls) for calls in (1, first_look, 700, 900)]
+    assert found[0] == 0
+    assert found == sorted(found)
+    assert found[1] < 0.2
+    assert found[3] > 0.6
+
+
+def test_typical_calls_match_the_simulated_average(plan: ComparisonPlan) -> None:
+    # docs/simulation-results.md: 795 calls for 20 unchanged tests at a 90% pass rate.
+    assert typical_calls(plan, 20) == pytest.approx(795, rel=0.02)

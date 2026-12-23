@@ -79,7 +79,8 @@ def describe(source: str, error: ValidationError) -> ConfigError:
     lines = []
     for problem in error.errors():
         field = ".".join(map(str, problem["loc"]))
-        lines.append(f"{source}: {field + ': ' if field else ''}{problem['msg']}")
+        reason = problem["msg"].removeprefix("Value error, ")
+        lines.append(f"{source}: {field + ': ' if field else ''}{reason}")
     return ConfigError("\n".join(lines))
 
 

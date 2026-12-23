@@ -1,0 +1,112 @@
+# steadyprompt
+
+Find out whether a prompt change made things worse, or whether the output just varied by chance.
+
+LLM answers change from run to run. A prompt that passes a test 90% of the time will show at least one failure in five runs about 41% of the time, even if nothing changed. `steadyprompt` runs your approved prompt and your changed prompt side by side, adds runs only where the result is unclear, and tells you which tests really got worse.
+
+## Quickstart
+
+You need Python 3.13, [uv](https://docs.astral.sh/uv/) and access to the Claude API.
+
+**1. Install.** From a copy of this repository:
+
+```
+uv tool install .
+```
+
+**2. Connect to Claude.**
+
+```
+ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+```
+
+**3. Create the example** in an empty folder:
+
+```
+steadyprompt init
+steadyprompt check
+```
+
+`check` validates your files and estimates the cost. It never calls a model.
+
+**4. Run it.**
+
+```
+steadyprompt run
+steadyprompt report
+```
+
+The example's changed prompt forgets to ask for JSON, so you should see a regression. `report` shows the failing outputs. Put the JSON instruction back in `prompts/triage.yaml` and run again.
+
+## Use it on your own prompt
+
+A prompt file holds everything that can change behaviour:
+
+```yaml
+model: claude-haiku-5-5
+system: Optional system prompt.
+settings: {max_tokens: 1024}      # passed to the API as written
+template: |
+  Sort this message: {{ message }}
+```
+
+A suite file (`steadyprompt.yaml`) says what to test:
+
+```yaml
+name: support-triage
+prompt: prompts/triage.yaml
+baseline: {ref: main}             # or {path: prompts/approved.yaml}
+budget: {max_calls: 1500}
+tests:
+  - id: charged-twice
+    vars: {message: "I was charged twice."}
+    grade:
+      - {type: json_field, path: category, equals: billing}
+```
+
+With `ref`, the approved prompt is read from that git branch, tag or commit. Your files are not touched.
+
+| Rule | Options | Passes when |
+|---|---|---|
+| `equals` | `value`, `ignore_case` | the whole output matches, ignoring space around it |
+| `contains`, `not_contains` | `value`, `ignore_case` | the text is, or is not, in the output |
+| `regex` | `pattern` | the pattern matches anywhere |
+| `json_valid` | | the output is valid JSON |
+| `json_field` | `path`, `equals` | the field has that value; use `items.0.id` for lists |
+| `max_length` | `limit` | the output has at most that many characters |
+
+## Reading the result
+
+| Result | Meaning |
+|---|---|
+| ✗ Got worse | Strong evidence of a drop. It may be smaller than 30 points. |
+| ▲ Got better | Strong evidence of an improvement. |
+| ✓ No drop of 30+ points | A large drop has been ruled out. A smaller one is still possible. |
+| ? Not enough evidence | The runs or the budget ran out first. |
+
+If nothing got worse, the chance of any false alarm in the whole suite is at most 5%. In simulation, a test falling from 90% to 60% is caught about 90% of the time. From an 80% or 50% starting point it is about 82%, and smaller drops are often missed. See [the measurements](docs/simulation-results.md).
+
+You can change these limits in the suite file with `margin` (0.30), `alpha` (0.05) and `beta` (0.10).
+
+## Commands
+
+| Command | Purpose |
+|---|---|
+| `steadyprompt init [folder]` | Create the example |
+| `steadyprompt check` | Validate and estimate, with no model calls |
+| `steadyprompt run` | Compare the two versions |
+| `steadyprompt report [run]` | Show a stored run again |
+
+Useful options for `run`: `--baseline`, `--budget`, `--json`, `--fail-on-inconclusive`, `--no-store-outputs`.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | No confirmed regression |
+| 1 | Regression confirmed |
+| 2 | Something in your files or command needs fixing |
+| 3 | Inconclusive, only with `--fail-on-inconclusive` |
+| 4 | The run could not be completed |
+
+## Privacy
+
+Prompts and outputs are stored in `.steadyprompt/` in the folder where you run the command, and nowhere else. The folder is kept out of git. Use `--no-store-outputs` to keep only the grades.

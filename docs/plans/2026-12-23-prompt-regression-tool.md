@@ -4,7 +4,7 @@
 
 **Approach:** Prove the statistics in simulation first, because every other part depends on them. Then build the engine, CLI, HTML report and GitHub Action on top. A local web dashboard follows the first release.
 
-**Stack:** Python 3.13, uv, Typer + Rich (CLI), Pydantic + PyYAML (config), NumPy + SciPy (statistics), `anthropic` SDK, SQLite (standard library), Jinja2 (HTML), pytest, Ruff, mypy. The dashboard adds FastAPI + Uvicorn as an optional extra.
+**Stack:** Python 3.13, uv, Typer + Rich (CLI), Pydantic + PyYAML (config), NumPy (statistics; SciPy in tests only), `anthropic` SDK, SQLite (standard library), Jinja2 (HTML), pytest, Ruff, mypy. The dashboard adds FastAPI + Uvicorn as an optional extra.
 
 **Spec:** [problem-statement.md](../../problem-statement.md)
 **Progress:** [PROGRESS.md](../../PROGRESS.md)

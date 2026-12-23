@@ -1,0 +1,30 @@
+# Compares two versions of a prompt. Check it with: steadyprompt check
+name: support-triage
+
+# The version you are changing.
+prompt: prompts/triage.yaml
+
+# The approved version. In a git repository, use the committed prompt instead:
+#   baseline: {ref: main}
+baseline: {path: prompts/triage.approved.yaml}
+
+# The most calls one run may make.
+budget: {max_calls: 600}
+
+# Each test passes when every rule under "grade" passes. Rules: equals, contains,
+# not_contains, regex, json_valid, json_field, max_length.
+tests:
+  - id: charged-twice
+    vars: {message: "I was charged twice for my last order."}
+    grade:
+      - {type: json_field, path: category, equals: billing}
+
+  - id: parcel-late
+    vars: {message: "My parcel was due on Monday and has not arrived."}
+    grade:
+      - {type: json_field, path: category, equals: delivery}
+
+  - id: forgot-password
+    vars: {message: "I forgot my password and cannot sign in."}
+    grade:
+      - {type: json_field, path: category, equals: account}

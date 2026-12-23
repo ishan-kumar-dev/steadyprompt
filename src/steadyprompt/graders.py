@@ -173,6 +173,9 @@ def _rule(grader: Grader) -> _Rule:
         return _RULES.validate_python({**grader.options, "type": grader.type})
     except ValidationError as error:
         first = error.errors()[0]
+        if first["type"] == "union_tag_invalid":
+            known = first["ctx"]["expected_tags"].replace("'", "")
+            raise ValueError(f"unknown rule {grader.type!r}. Use one of: {known}") from None
         # The first location is the rule type itself.
         field = ".".join(map(str, first["loc"][1:]))
         raise ValueError(f"{field}: {first['msg']}" if field else first["msg"]) from None

@@ -10,9 +10,11 @@ dependencies = [
     "pydantic>=2.14.4",
     "pyyaml>=6.0.5",
     "rich>=15.0.0",
-    "scipy>=1.18.1",
     "typer>=0.29.5",
 ]
+
+[project.scripts]
+steadyprompt = "steadyprompt.cli:main"
 
 [build-system]
 requires = ["uv_build>=0.13.13,<0.14.0"]
@@ -23,6 +25,7 @@ dev = [
     "mypy>=2.5.0",
     "pytest>=9.2.0",
     "ruff>=0.17.8",
+    "scipy>=1.18.1",
     "scipy-stubs>=1.18.1.2",
     "types-pyyaml>=6.0.12.20261223",
 ]

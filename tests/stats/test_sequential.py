@@ -1,11 +1,13 @@
 import numpy as np
 import pytest
 from scipy.optimize import minimize_scalar
+from scipy.stats import binom
 
 from steadyprompt.stats.sequential import (
     Design,
     Outcome,
     anytime_valid,
+    binomial,
     change_intervals,
     group_sequential,
     operating_characteristics,
@@ -136,3 +138,10 @@ def test_invalid_designs_are_rejected(changes: dict[str, float]) -> None:
     arguments = {"n_max": 20, "looks": 3, "alpha": 0.05, "beta": 0.1, "margin": 0.3} | changes
     with pytest.raises(ValueError):
         group_sequential(**arguments)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("rate", [0.0, 0.001, 0.5, 0.9, 1.0])
+@pytest.mark.parametrize("n", [1, 13, 75, 200])
+def test_binomial_probabilities_match_scipy(n: int, rate: float) -> None:
+    expected = binom.pmf(np.arange(n + 1), n, rate)
+    assert binomial(n, np.array([rate]))[0] == pytest.approx(expected, abs=1e-13)

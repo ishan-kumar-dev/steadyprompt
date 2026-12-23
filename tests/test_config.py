@@ -77,3 +77,13 @@ def test_malformed_files_are_reported(tmp_path: Path, text: str) -> None:
 def test_missing_file_is_reported(tmp_path: Path) -> None:
     with pytest.raises(ConfigError, match="not found"):
         load_config(tmp_path / "suite.yaml")
+
+
+def test_a_mistyped_rule_is_explained_plainly(tmp_path: Path) -> None:
+    with pytest.raises(ConfigError) as error:
+        load_config(write(tmp_path, VALID.replace("type: json_field", "type: regexx")))
+    message = str(error.value)
+    assert "unknown rule 'regexx'" in message
+    assert "json_field" in message
+    assert "Input tag" not in message
+    assert "Value error" not in message

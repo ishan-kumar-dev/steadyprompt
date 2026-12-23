@@ -15,7 +15,7 @@ from steadyprompt.models import (
 )
 from steadyprompt.providers.base import Completion, ProviderError, Request
 from steadyprompt.providers.fake import FakeProvider
-from steadyprompt.runner import MAX_ERRORS_PER_TEST, run_comparison
+from steadyprompt.runner import MAX_ERRORS_PER_TEST, Progress, run_comparison
 from steadyprompt.store import Store
 
 BASELINE = PromptVersion(template="{{ name }}", model="old", source="main")
@@ -198,3 +198,18 @@ def test_cost_is_unknown_if_any_call_has_no_price() -> None:
 
     run = asyncio.run(run_comparison(suite("a"), BASELINE, CANDIDATE, Unpriced()))
     assert run.cost_usd is None
+
+
+def test_progress_is_reported_and_ends_with_everything_decided() -> None:
+    seen: list[Progress] = []
+    run = asyncio.run(
+        run_comparison(
+            suite("a", "b"),
+            BASELINE,
+            CANDIDATE,
+            FakeProvider(lambda _: 1.0),
+            on_progress=seen.append,
+        )
+    )
+    assert [p.calls for p in seen] == sorted(p.calls for p in seen)
+    assert seen[-1] == Progress(calls=run.calls, cost_usd=0, decided=2, tests=2)

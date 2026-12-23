@@ -2,13 +2,12 @@
 
 **Project:** Prompt regression testing tool (`steadyprompt`)
 **Plan:** [docs/plans/2026-12-23-prompt-regression-tool.md](docs/plans/2026-12-23-prompt-regression-tool.md)
-**Status:** Phase 2 built and working offline. One live call to Claude is still untested.
+**Status:** Phase 3 built. The command works end to end against a local stand-in for the Claude API. Two checks need a person: a live call, and a timed first use.
 **Last updated:** 2026-12-23
 
 ## Next
-1. Finish task 11: run the opt-in live test (needs credentials; costs well under a cent)
-2. Phase 3: tasks 15 (terminal and JSON output), 16 (`check`, `run`, `report`), 17 (`init` and quickstart)
-3. In task 16, estimate detection for a limited budget before running
+1. Finish tasks 11, 16 and 17: run against the live API, and time someone new to the tool (target: under 10 minutes)
+2. Phase 4: task 18 (visual design, user review), then 19 and 20
 
 ## Phases
 
@@ -39,9 +38,9 @@
 - [x] 14. Orchestrator
 
 ### Phase 3: CLI experience
-- [ ] 15. Terminal and JSON output
-- [ ] 16. `check`, `run` and `report`
-- [ ] 17. `init` and quickstart
+- [x] 15. Terminal and JSON output
+- [ ] 16. `check`, `run` and `report`: built and tested offline, live `run` not yet tried
+- [ ] 17. `init` and quickstart: built, first-use timing not yet done
 
 ### Phase 4: HTML report
 - [ ] 18. Visual design (user review)
@@ -78,8 +77,12 @@
 | 2026-12-23 | A test is abandoned after 10 failed API calls, and the run is marked incomplete | Outages must not look like regressions |
 | 2026-12-23 | When the budget runs short, stop tests rather than shrink every test's plan | Most tests finish early, so shrinking would lose detection for nothing |
 | 2026-12-23 | Cost is shown as unknown when the price is not certain | A wrong figure is worse than none |
+| 2026-12-23 | `run` makes no calls when the prompt is unchanged, unless `--force` is given | Avoids paying to compare a prompt with itself |
+| 2026-12-23 | A low budget triggers a warning with the simulated detection rate | Users should know what they give up before spending |
+| 2026-12-23 | SciPy is a test-only dependency | Importing it doubled the start-up time; results are identical without it |
 
 ## Known limits
+- `run` takes several seconds to start on the development machine, mostly loading the Anthropic SDK (about 9 seconds when measured).
 - For a 20-test suite, a 30-point drop is caught about 82% of the time from an 80% or 50% baseline, against 90% from a 90% baseline.
 - Smaller drops are often missed: from a 90% baseline, 20 points is caught about 52% of the time and 10 points about 8%.
 - Cutting a 20-test suite to 25 runs per version lowers detection to about 31%.
@@ -93,3 +96,4 @@
 - **2026-12-23:** Phase 0: scaffolded the project, checked prior tools, wrote the statistical contract. CI has not run on GitHub.
 - **2026-12-23:** Phase 1: built the domain models, both sequential methods, correction and stopping policy. The simulation gate returned GO.
 - **2026-12-23:** Phase 2: built suite loading, git baselines, the provider interface, the Claude adapter, graders, storage and the runner. Planning time for 20 tests cut from 6.6s to 0.6s with identical designs.
+- **2026-12-23:** Phase 3: built terminal and JSON output, budget estimates, live progress, the `init`, `check`, `run` and `report` commands, and the README.

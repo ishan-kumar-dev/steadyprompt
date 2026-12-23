@@ -4,6 +4,7 @@ import asyncio
 import time
 import uuid
 from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
@@ -30,6 +31,14 @@ from steadyprompt.versions import render
 MAX_ERRORS_PER_TEST = 10
 
 
+@dataclass(frozen=True)
+class Progress:
+    calls: int
+    cost_usd: float | None
+    decided: int
+    tests: int
+
+
 @dataclass
 class _Tally:
     """Progress of one test."""
@@ -54,8 +63,15 @@ _Job = tuple[_Tally, VersionRole]
 
 class _Comparison:
     def __init__(
-        self, run: Run, plan: ComparisonPlan, provider: Provider, store: Store | None, workers: int
+        self,
+        run: Run,
+        plan: ComparisonPlan,
+        provider: Provider,
+        store: Store | None,
+        workers: int,
+        on_progress: Callable[[Progress], None] | None,
     ) -> None:
+        self._on_progress = on_progress
         self._run = run
         self._plan = plan
         self._provider = provider
@@ -66,7 +82,7 @@ class _Comparison:
         self._fatal: str | None = None
         versions = {VersionRole.BASELINE: run.baseline, VersionRole.CANDIDATE: run.candidate}
         self._tallies = [
-            _Tally(case, {role: _request(v, case) for role, v in versions.items()})
+            _Tally(case, {role: build_request(v, case) for role, v in versions.items()})
             for case in run.suite.tests
         ]
 
@@ -85,6 +101,7 @@ class _Comparison:
             status = RunStatus.COMPLETED
         finished = self._finish(status, "run_failed")
         self._save(finished)
+        self._report_progress()
         return finished
 
     async def _sample_until_decided(self) -> None:
@@ -107,6 +124,12 @@ class _Comparison:
             for tally in active:
                 if tally.verdict is None:
                     self._decide(tally)
+            self._report_progress()
+
+    def _report_progress(self) -> None:
+        if self._on_progress is not None:
+            decided = sum(t.verdict is not None for t in self._tallies)
+            self._on_progress(Progress(self._calls, self._cost, decided, len(self._tallies)))
 
     def _decide(self, tally: _Tally) -> None:
         verdict = self._plan.decide(
@@ -132,7 +155,9 @@ class _Comparison:
         while jobs and self._fatal is None:
             tally, role = jobs.popleft()
             while tally.verdict is None and self._fatal is None:
-                if await self._call(tally, role):
+                graded = await self._call(tally, role)
+                self._report_progress()
+                if graded:
                     break
 
     async def _call(self, tally: _Tally, role: VersionRole) -> bool:
@@ -215,7 +240,7 @@ class _Comparison:
         )
 
 
-def _request(version: PromptVersion, case: TestCase) -> Request:
+def build_request(version: PromptVersion, case: TestCase) -> Request:
     system, prompt = render(version, case.variables)
     return Request(model=version.model, prompt=prompt, system=system, settings=version.settings)
 
@@ -228,6 +253,7 @@ async def run_comparison(
     *,
     store: Store | None = None,
     concurrency: int = 8,
+    on_progress: Callable[[Progress], None] | None = None,
 ) -> Run:
     """Compare two versions. Progress is saved as it happens, including if cancelled.
 
@@ -244,4 +270,4 @@ async def run_comparison(
         candidate=candidate,
         tool_version=__version__,
     )
-    return await _Comparison(run, plan, provider, store, concurrency).execute()
+    return await _Comparison(run, plan, provider, store, concurrency, on_progress).execute()

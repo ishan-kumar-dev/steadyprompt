@@ -1,0 +1,11 @@
+# This friendlier rewrite forgets to ask for JSON, so the first run should report a
+# regression. Put the JSON instruction back and run again to see it pass.
+model: claude-haiku-5-5
+settings:
+  max_tokens: 1024
+  output_config: {effort: low}
+template: |
+  You are a friendly support assistant. Decide whether this customer message is about
+  billing, delivery, their account or something else, and say so warmly.
+
+  Message: {{ message }}

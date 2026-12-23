@@ -74,6 +74,44 @@ def detection_rate(design: Design, margin: float) -> float:
     return float(result.probability(Outcome.REGRESSED)[0])
 
 
+def typical_calls(plan: ComparisonPlan, tests: int) -> int:
+    """Average calls for a suite where nothing changed, at a 90% pass rate."""
+    rates = np.array([REFERENCE_PASS_RATE])
+    result = operating_characteristics(plan.design, rates, rates)
+    return round(2 * tests * float(result.expected_runs[0]))
+
+
+def budget_detection(plan: ComparisonPlan, tests: int, margin: float, max_calls: int) -> float:
+    """Chance of catching one regressed test when the whole suite shares `max_calls`.
+
+    Simulated with the runner's rule: each round, tests are funded in suite order while whole
+    batches still fit. Same reference case as `ComparisonPlan.detection`.
+    """
+    suites = 4000
+    rng = np.random.default_rng(0)
+    rows = np.arange(suites)
+    regressed = rng.integers(0, tests, suites)
+    baseline_rate = max(REFERENCE_PASS_RATE, margin)
+    candidate_rate = np.full((suites, tests), baseline_rate)
+    candidate_rate[rows, regressed] -= margin
+    passes = np.zeros((2, suites, tests), dtype=np.int64)
+    outcome = np.zeros((suites, tests), dtype=np.int8)
+    funded = np.ones((suites, tests), dtype=np.bool_)
+    remaining = np.full(suites, max_calls)
+    previous = 0
+    for look, table in zip(plan.design.looks, plan.design.tables, strict=True):
+        batch = look - previous
+        active = funded & (outcome == Outcome.CONTINUE)
+        affordable = remaining // (2 * batch)
+        funded = active & (active.cumsum(axis=1) <= affordable[:, None])
+        remaining -= 2 * batch * funded.sum(axis=1)
+        passes[0] += rng.binomial(batch, baseline_rate, (suites, tests))
+        passes[1] += rng.binomial(batch, candidate_rate)
+        outcome[funded] = table[passes[0], passes[1]][funded]
+        previous = look
+    return float((outcome[rows, regressed] == Outcome.REGRESSED).mean())
+
+
 @lru_cache(maxsize=32)
 def plan_comparison(
     tests: int, margin: float, alpha: float, beta: float, max_runs: int | None = None

@@ -10,11 +10,11 @@ Tables are indexed [baseline passes, candidate passes]. "Drop" is baseline minus
 from dataclasses import dataclass
 from enum import IntEnum
 from functools import lru_cache
+from math import comb
+from statistics import NormalDist
 
 import numpy as np
 from numpy.typing import NDArray
-from scipy.special import logsumexp
-from scipy.stats import binom, norm
 
 Floats = NDArray[np.float64]
 Bools = NDArray[np.bool_]
@@ -93,12 +93,20 @@ def score_table(n: int, margin: float) -> Floats:
     return _scores(n, margin)
 
 
+def binomial(n: int, rates: Floats) -> Floats:
+    """Chance of 0 to n passes in n runs, for each rate. SciPy would double the start-up time."""
+    passes = np.arange(n + 1)
+    ways = np.array([comb(n, k) for k in range(n + 1)], dtype=np.float64)
+    result: Floats = ways * rates[:, None] ** passes * (1 - rates[:, None]) ** (n - passes)
+    return result
+
+
 def _step(states: Floats, added: int, p_b: Floats, p_c: Floats) -> Floats:
     """Advance the distribution of pass counts by `added` runs of each version."""
 
     def transition(rates: Floats) -> Floats:
         size = states.shape[1]
-        steps = binom.pmf(np.arange(added + 1), added, rates[:, None])
+        steps = binomial(added, rates)
         matrix = np.zeros((len(rates), size, size + added))
         for start in range(size):
             matrix[:, start, start : start + added + 1] = steps
@@ -200,7 +208,7 @@ def _log_e_values(
         log_ratio(q_b, r_b)[:, None] + log_ratio(q_c, r_c)[None, :] - n * extra
         for (q_b, q_c), (r_b, r_c), extra in zip(alternatives, nulls, slack, strict=True)
     ]
-    result: Floats = logsumexp(np.stack(terms), axis=0) - np.log(len(terms))
+    result: Floats = np.logaddexp.reduce(np.stack(terms), axis=0) - np.log(len(terms))
     return result
 
 
@@ -278,7 +286,7 @@ def change_intervals(n: int, confidence: float, looks: int) -> tuple[Floats, Flo
     The allowance for being wrong is split evenly between looks, so the interval holds
     whichever look the test stops at.
     """
-    limit = float(norm.isf((1 - confidence) / looks / 2))
+    limit = -NormalDist().inv_cdf((1 - confidence) / looks / 2)
 
     def solve(target: float) -> Floats:
         low: Floats = np.full((n + 1, n + 1), -1.0)
