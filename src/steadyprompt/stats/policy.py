@@ -81,8 +81,8 @@ def plan_comparison(
     """Smallest design that reaches the detection target, or the best within `max_runs`."""
     per_test = bonferroni(alpha, tests)
 
-    def build(n: int) -> ComparisonPlan:
-        design = group_sequential(n, LOOKS, per_test, beta * FUTILITY_SHARE, margin)
+    def build(n: int, draft: bool = True) -> ComparisonPlan:
+        design = group_sequential(n, LOOKS, per_test, beta * FUTILITY_SHARE, margin, draft=draft)
         return ComparisonPlan(design, detection_rate(design, margin))
 
     limit = max_runs if max_runs is not None else _LARGEST_SEARCH
@@ -93,13 +93,18 @@ def plan_comparison(
         size = min(size * 2, limit)
         plan = build(size)
     if plan.detection < DETECTION_TARGET:
-        return plan
+        return build(size, draft=False)
     low = size // 2
     while size - low > 1:
         middle = (low + size) // 2
         attempt = build(middle)
         if attempt.detection >= DETECTION_TARGET:
-            size, plan = middle, attempt
+            size = middle
         else:
             low = middle
+    # Drafts are slightly optimistic, so confirm the size with full calibration.
+    plan = build(size, draft=False)
+    while plan.detection < DETECTION_TARGET and size < limit:
+        size += 1
+        plan = build(size, draft=False)
     return plan

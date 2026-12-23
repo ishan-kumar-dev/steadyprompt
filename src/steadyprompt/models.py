@@ -27,6 +27,14 @@ class VersionRole(StrEnum):
     CANDIDATE = "candidate"
 
 
+class RunStatus(StrEnum):
+    RUNNING = "running"
+    COMPLETED = "completed"
+    INCOMPLETE = "incomplete"  # some tests have no verdict because of API errors
+    INTERRUPTED = "interrupted"
+    FAILED = "failed"
+
+
 class Counts(Model):
     passes: int = Field(ge=0)
     runs: int = Field(ge=0)
@@ -87,6 +95,7 @@ class Suite(Model):
 
 class PromptVersion(Model):
     template: Name
+    system: str | None = None
     model: Name
     settings: dict[str, Any] = Field(default_factory=dict)
     source: Name
@@ -94,7 +103,9 @@ class PromptVersion(Model):
     @property
     def content_hash(self) -> str:
         """Identifies prompt, model and settings together, wherever they came from."""
-        content = json.dumps([self.template, self.model, self.settings], sort_keys=True)
+        content = json.dumps(
+            [self.template, self.system, self.model, self.settings], sort_keys=True
+        )
         return hashlib.sha256(content.encode()).hexdigest()
 
 
@@ -108,6 +119,7 @@ class Sample(Model):
     grader_detail: str | None = None
     input_tokens: int = Field(default=0, ge=0)
     output_tokens: int = Field(default=0, ge=0)
+    cost_usd: float | None = Field(default=None, ge=0)  # None when the price is unknown
     latency_seconds: float = Field(default=0, ge=0)
     stop_reason: str | None = None
     error: str | None = None
@@ -135,9 +147,12 @@ class TestResult(Model):
 class Run(Model):
     id: Name
     started_at: AwareDatetime
-    suite_name: Name
+    status: RunStatus = RunStatus.RUNNING
+    error: str | None = None
+    suite: Suite
     baseline: PromptVersion
     candidate: PromptVersion
     results: tuple[TestResult, ...] = ()
-    cost_usd: float = Field(default=0, ge=0)
+    calls: int = Field(default=0, ge=0)
+    cost_usd: float | None = Field(default=0, ge=0)  # None when any call has no known price
     tool_version: Name

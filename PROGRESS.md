@@ -2,12 +2,13 @@
 
 **Project:** Prompt regression testing tool (`steadyprompt`)
 **Plan:** [docs/plans/2026-12-23-prompt-regression-tool.md](docs/plans/2026-12-23-prompt-regression-tool.md)
-**Status:** Phase 1 done. Gate result: **GO** (method A). Ready for Phase 2.
+**Status:** Phase 2 built and working offline. One live call to Claude is still untested.
 **Last updated:** 2026-12-23
 
 ## Next
-1. Phase 2, independent tasks: 9 (config and versions), 10 (provider interface and fake), 12 (graders), 13 (store)
-2. Then 11 (Anthropic adapter) and 14 (orchestrator)
+1. Finish task 11: run the opt-in live test (needs credentials; costs well under a cent)
+2. Phase 3: tasks 15 (terminal and JSON output), 16 (`check`, `run`, `report`), 17 (`init` and quickstart)
+3. In task 16, estimate detection for a limited budget before running
 
 ## Phases
 
@@ -30,12 +31,12 @@
 - [x] **GATE: GO** ([results](docs/simulation-results.md))
 
 ### Phase 2: Engine
-- [ ] 9. Config and versions
-- [ ] 10. Provider interface and fake
-- [ ] 11. Anthropic adapter
-- [ ] 12. Graders
-- [ ] 13. Store
-- [ ] 14. Orchestrator
+- [x] 9. Config and versions
+- [x] 10. Provider interface and fake
+- [ ] 11. Anthropic adapter: built, mocked tests pass, live call not yet run
+- [x] 12. Graders
+- [x] 13. Store
+- [x] 14. Orchestrator
 
 ### Phase 3: CLI experience
 - [ ] 15. Terminal and JSON output
@@ -72,6 +73,11 @@
 | 2026-12-23 | Statistical contract approved | User's approval |
 | 2026-12-23 | Use method A (group-sequential, up to 6 looks) | Meets all targets in simulation; fewer calls than method B for unchanged tests |
 | 2026-12-23 | Spend 70% of the missed-regression allowance on early "no regression" stops | Fewest calls on unchanged tests among the options compared exactly |
+| 2026-12-23 | Refusal fallbacks stay off | They would answer with a different model and corrupt the comparison |
+| 2026-12-23 | Refusals and truncated outputs are graded, not treated as errors | They are how the prompt really behaves |
+| 2026-12-23 | A test is abandoned after 10 failed API calls, and the run is marked incomplete | Outages must not look like regressions |
+| 2026-12-23 | When the budget runs short, stop tests rather than shrink every test's plan | Most tests finish early, so shrinking would lose detection for nothing |
+| 2026-12-23 | Cost is shown as unknown when the price is not certain | A wrong figure is worse than none |
 
 ## Known limits
 - For a 20-test suite, a 30-point drop is caught about 82% of the time from an 80% or 50% baseline, against 90% from a 90% baseline.
@@ -84,5 +90,6 @@
 
 ## Log
 - **2026-12-23:** Wrote the implementation plan and this tracker.
-- **2026-12-23:** Phase 0: scaffolded the project, checked prior tools, wrote the statistical contract. Nothing is committed yet; CI has not run on GitHub.
+- **2026-12-23:** Phase 0: scaffolded the project, checked prior tools, wrote the statistical contract. CI has not run on GitHub.
 - **2026-12-23:** Phase 1: built the domain models, both sequential methods, correction and stopping policy. The simulation gate returned GO.
+- **2026-12-23:** Phase 2: built suite loading, git baselines, the provider interface, the Claude adapter, graders, storage and the runner. Planning time for 20 tests cut from 6.6s to 0.6s with identical designs.

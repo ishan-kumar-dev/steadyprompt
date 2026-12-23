@@ -66,7 +66,8 @@ def test_suite_defaults_match_the_statistical_contract() -> None:
 
 
 @pytest.mark.parametrize(
-    "changes", [{"template": "New"}, {"model": "m2"}, {"settings": {"max_tokens": 51}}]
+    "changes",
+    [{"template": "New"}, {"model": "m2"}, {"settings": {"max_tokens": 51}}, {"system": "Hi"}],
 )
 def test_content_hash_covers_prompt_model_and_settings(changes: dict[str, Any]) -> None:
     assert make_version().content_hash != make_version(**changes).content_hash
@@ -109,7 +110,7 @@ def test_run_round_trips_through_json() -> None:
     run = Run(
         id="7f3a",
         started_at=datetime(2026, 12, 23, tzinfo=UTC),
-        suite_name="s",
+        suite=Suite(name="s", tests=(make_case(),)),
         baseline=make_version(),
         candidate=make_version(template="New"),
         results=(
@@ -131,7 +132,7 @@ def test_run_rejects_a_time_without_a_timezone() -> None:
         Run(
             id="x",
             started_at=datetime(2026, 12, 23),  # noqa: DTZ001
-            suite_name="s",
+            suite=Suite(name="s", tests=(make_case(),)),
             baseline=make_version(),
             candidate=make_version(),
             tool_version="0",

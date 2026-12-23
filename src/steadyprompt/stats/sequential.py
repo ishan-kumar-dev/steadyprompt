@@ -119,12 +119,14 @@ def _calibrate(
     for look, statistic, limit in zip(looks, statistics, spend, strict=True):
         states = _step(states, look - previous, p_b, p_c)
         flat = statistic.ravel()
-        order = np.argsort(-flat, kind="stable")
+        # Only positive statistics can be rejected.
+        positive = np.flatnonzero(flat > _TIE)
+        order = positive[np.argsort(-flat[positive], kind="stable")]
         ordered = flat[order]
         worst = (spent[:, None] + states.reshape(len(p_b), -1)[:, order].cumsum(axis=1)).max(axis=0)
         # Equal statistics are rejected together or not at all.
-        ends = np.append(ordered[:-1] - ordered[1:] > _TIE, True)
-        allowed = np.flatnonzero(ends & (worst <= limit) & (ordered > _TIE))
+        ends = np.append(ordered[:-1] - ordered[1:] > _TIE, True)[: ordered.size]
+        allowed = np.flatnonzero(ends & (worst <= limit))
         region: Bools = np.zeros(flat.shape, dtype=np.bool_)
         if allowed.size:
             region[order[: allowed[-1] + 1]] = True
@@ -154,12 +156,15 @@ def group_sequential(
     margin: float,
     efficacy_shape: float = 3.0,
     futility_shape: float = 0.5,
+    draft: bool = False,
 ) -> Design:
     """Method A: planned looks with error-spending boundaries, calibrated exactly.
 
-    A larger shape saves more of the error allowance for later looks.
+    A larger shape saves more of the error allowance for later looks. A draft is calibrated on
+    fewer pass rates: faster and good for finding a size, but not for making decisions.
     """
     _check(n_max, looks, alpha, beta, margin)
+    rates = _RATE_GRID[::5] if draft else _RATE_GRID
     count = min(looks, n_max)
     schedule = tuple(int(np.ceil(n_max * k / count)) for k in range(1, count + 1))
     used = np.array(schedule) / n_max
@@ -167,10 +172,10 @@ def group_sequential(
         [_scores(n, 0.0) for n in schedule],
         schedule,
         alpha * used**efficacy_shape,
-        _RATE_GRID,
-        _RATE_GRID,
+        rates,
+        rates,
     )
-    baseline = margin + (1 - margin) * np.concatenate([[0], _RATE_GRID, [1]])
+    baseline = margin + (1 - margin) * np.concatenate([[0], rates, [1]])
     futility = _calibrate(
         [-_scores(n, margin) for n in schedule],
         schedule,
