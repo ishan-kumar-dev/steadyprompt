@@ -2,13 +2,13 @@
 
 **Project:** Prompt regression testing tool (`steadyprompt`)
 **Plan:** [docs/plans/2026-12-23-prompt-regression-tool.md](docs/plans/2026-12-23-prompt-regression-tool.md)
-**Status:** Everything in the plan is built. Local models through Ollama were added so that the benchmark can run for free. Nothing has called a real model or run on GitHub yet.
+**Status:** Everything in the plan is built. Local models through Ollama were added so that the benchmark can run for free. A 600-call pilot on a local model worked, and the full collection is running. Nothing has called Claude or run on GitHub yet.
 **Last updated:** 2026-12-24
 
 ## Next
 1. Finish tasks 11, 16 and 17: run against the live API, and time someone new to the tool (target: under 10 minutes)
 2. Finish task 21: push to GitHub, confirm CI passes there, then try a regression, an unchanged prompt and a fork in a test repository
-3. Task 22: install Ollama, run the 600-call local pilot, check the drops and the speed, then choose a size that fits the laptop
+3. Task 22: finish the local collection (200 answers per test and prompt, about 1.7 hours), then the 130 live runs (about 15 hours, can be split over nights), then write the results page
 4. Task 23: choose a licence, then release
 
 ## Phases
@@ -53,7 +53,7 @@
 - [ ] 21. Action: built, tested in a simulated job, not yet run on GitHub
 
 ### Phase 6: Benchmark and release
-- [ ] 22. Known-effect benchmark (cost approval): benchmark built and rehearsed with made-up answers, real run needs credentials and cost approval
+- [ ] 22. Known-effect benchmark (cost approval): benchmark local pilot done, full collection on `llama3.2:3b` started
 - [ ] 23. Release v1: package and changelog ready, waiting for tasks 21 and 22, a licence and approval to publish
 
 ### Phase 7: Local dashboard
@@ -93,6 +93,8 @@
 | 2026-12-24 | Unfinished runs show as "Not finished" in the dashboard | The store cannot tell a running run from a crashed one |
 | 2026-12-24 | The benchmark runs on a local model instead of Claude | No money to spend. It tests the statistics on real answers, but says nothing about accuracy with Claude |
 | 2026-12-24 | Local models refuse unknown settings, `seed`, cloud models and prompts that do not fit | Ollama would otherwise ignore, repeat, send away or shorten them without saying so |
+| 2026-12-24 | Benchmark prompts, tests and targets are fixed from the start of the full local collection | The pilot showed 9 tests falling by 30+ points, so no change was needed. Changing them later would bias the results |
+| 2026-12-24 | Flags on the reworded prompt are not counted as false alarms | In the pilot two tests fell by 40 and 60 points, so it may not be harmless on this model. Approved against itself measures false alarms |
 
 ## Known limits
 - `run` takes several seconds to start on the development machine, mostly loading the Anthropic SDK (about 9 seconds when measured).
@@ -116,3 +118,4 @@
 - **2026-12-24:** Phase 6: built the benchmark with a hard spending limit, rehearsed it offline, added the changelog, and tested the built package in a clean environment.
 - **2026-12-24:** Phase 7: built the read-only dashboard with run history, run detail and test history, plus the `dashboard` command. Checked in a browser with made-up runs.
 - **2026-12-24:** Added local models through Ollama to the tool and the benchmark. Tested with a stand-in only.
+- **2026-12-24:** Task 22: ran the 600-call pilot on `llama3.2:3b` for $0, about 0.5 seconds per answer. Approved 166 of 200 correct, reworded 163, harmful 102. Three tests already fail with the approved prompt. Started the full collection.
