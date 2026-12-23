@@ -1,0 +1,50 @@
+
+/* Dashboard pages. The report's own styles come first. */
+main > h1 { font: 700 clamp(2rem, 6vw, 3.25rem)/1.05 var(--display); letter-spacing: -.01em; overflow-wrap: anywhere; }
+main:focus { outline: none; }
+main > .note { margin-top: .75rem; overflow-wrap: anywhere; }
+a { color: inherit; text-underline-offset: .2em; }
+code { font-family: var(--code); font-size: .9375em; }
+.crumbs { margin-bottom: 1.5rem; }
+.line { display: block; color: var(--muted); font-size: .875rem; font-weight: 400; }
+
+.suites { margin-top: 1.5rem; }
+.choice { display: inline-flex; align-items: center; min-height: 2.5rem; padding: 0 .75rem; border: 1px solid var(--control); border-radius: 3px; background: var(--surface); text-decoration: none; overflow-wrap: anywhere; }
+.choice:hover { border-color: var(--ink); }
+.choice[aria-current] { background: var(--ink); border-color: var(--ink); color: var(--page); }
+
+.runs { width: 100%; margin-top: 1.5rem; border: 1px solid var(--line); border-collapse: collapse; background: var(--surface); }
+.runs th { padding: .625rem 1rem; border-bottom: 1px solid var(--control); color: var(--muted); font-size: .8125rem; font-weight: 400; text-align: left; }
+.runs td { padding: .75rem 1rem; border-top: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+.runs tbody tr:first-child td { border-top: 0; }
+.runs tbody tr:hover { background: var(--page); }
+.runs .number { white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+.runs .unit { display: none; }
+.result { min-width: 15rem; }
+.result a { color: var(--tone); font-weight: 600; text-decoration: none; }
+.result a span { text-decoration: underline; }
+.result .line { padding-left: 1.3em; }
+
+.blank { margin-top: 1.5rem; padding: 2rem 1.5rem; border: 1px solid var(--line); background: var(--surface); }
+.blank p { margin-top: .5rem; overflow-wrap: anywhere; }
+.pages { display: flex; gap: 1.5rem; margin-top: 1rem; }
+.pages a { padding: .5rem 0; }
+
+.history { --columns: minmax(12rem, 1.3fr) 7.5rem minmax(12rem, 1.6fr) 11.5rem 1rem; margin-top: 1.5rem; }
+.history .row { color: inherit; text-decoration: none; padding-block: .5rem; }
+.history .row:hover .name { text-decoration: underline; }
+.edited { color: var(--ink); }
+
+@media (max-width: 52rem) {
+  .runs, .runs tbody { display: block; }
+  .runs thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .runs tr { display: flex; flex-wrap: wrap; gap: .125rem 1.25rem; padding: .875rem 1rem; }
+  .runs tr + tr { border-top: 1px solid var(--line); }
+  .runs td { padding: 0; border: 0; color: var(--muted); font-size: .875rem; }
+  .runs td:nth-child(-n+3) { flex: 1 0 100%; }
+  .runs .result { min-width: 0; font-size: 1rem; }
+  .runs .number { text-align: left; }
+  .runs .unit { display: inline; }
+  .runs td:empty { display: none; }
+  .history .rates { align-self: start; }
+}

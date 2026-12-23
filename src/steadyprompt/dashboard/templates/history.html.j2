@@ -1,0 +1,24 @@
+{% extends "page.html.j2" %}
+{% block title %}{{ name }}{% endblock %}
+{% block main %}
+<h1>{{ name }}</h1>
+<p class="note">Every row is one run of <a href="{{ suite_url }}">{{ suite }}</a>, newest first. It shows how this test did before and after the prompt change in that run.{% if limit %} Only the latest {{ limit }} runs are shown.{% endif %}</p>
+<div class="tests history">
+  <div class="scale" aria-hidden="true">
+    <span>Run</span><span>Pass rate</span>
+    {{ ruler() }}
+    <span>Result</span><span></span>
+  </div>
+  {% for r in rows %}
+  <div class="test {{ r.tone }}">
+    <a class="row" href="{{ r.url }}">
+      <span class="name">{{ r.started }}<span class="line">{{ r.before_source }} <span aria-hidden="true">→</span><span class="unseen">with</span> {{ r.after_source }}</span>{% if r.edited %}<span class="line edited">Test was different then</span>{% endif %}</span>
+      {{ rates(r) }}
+      {{ plot(r) }}
+      <span class="state tone">{{ icon(r.tone) }} {{ r.verdict }}</span>
+      <span class="more" aria-hidden="true"></span>
+    </a>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

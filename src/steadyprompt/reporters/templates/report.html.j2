@@ -1,12 +1,4 @@
-{% macro percent(rate) %}{{ "%.0f%%" | format(rate * 100) }}{% endmacro %}
-{% macro points(value) %}{{ ("%+.0f" | format(value * 100)).replace("-", "−") }}{% endmacro %}
-{# Drawn rather than typed: fonts disagree about how these symbols look. #}
-{% macro icon(tone) %}<svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
-{%- if tone == "worse" %}<path d="M3 3l10 10M13 3L3 13"/>
-{%- elif tone == "clear" %}<path d="M2 8.5l4 4L14 4"/>
-{%- elif tone == "better" %}<path d="M8 3l5.5 10h-11z" fill="var(--tone)"/>
-{%- else %}<path d="M4.5 5.5a3.5 3.5 0 1 1 5 3.2Q8 9.4 8 10.5M8 12.4v2.6"/>
-{%- endif %}</svg>{% endmacro %}
+{% from "parts.html.j2" import icon, percent, plot, points, rates, ruler %}
 {% macro outputs(groups) %}
 {% for o in groups %}
 <div class="output">
@@ -22,11 +14,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src '{{ script_hash }}'">
 <title>{{ title }}: {{ suite }}</title>
-<style>{% include "report.css" %}</style>
+<style>{% include "report.css" %}{% if dashboard %}{% include "dashboard.css" %}{% endif %}</style>
 </head>
 <body>
 <a class="skip" href="#tests">Skip to the tests</a>
 <div class="wrap">
+{% if dashboard %}
+<nav class="crumbs" aria-label="Dashboard"><a href="/">All runs</a></nav>
+{% endif %}
 <header class="verdict {{ tone }}">
   <span class="verdict-mark">{{ icon(tone) }}</span>
   <h1>{{ title }}</h1>
@@ -51,6 +46,9 @@
 
 <section aria-labelledby="tests">
   <h2 id="tests" tabindex="-1">Tests</h2>
+  {% if dashboard and not tests %}
+  <p class="note">No results have been saved for this run.</p>
+  {% else %}
   <div class="controls" hidden>
     <div class="filters" role="group" aria-label="Show">
       {% for key, label, count in filters %}
@@ -63,24 +61,15 @@
   <div class="tests">
     <div class="scale" aria-hidden="true">
       <span>Test</span><span>Pass rate</span>
-      <span class="ruler"><span class="ruler-title">worse ← change in points → better</span>
-        {% for at, label in [(0, "−100"), (25, "−50"), (50, "0"), (75, "+50"), (100, "+100")] %}<span class="tick" style="left:{{ at }}%">{{ label }}</span>{% endfor %}
-      </span>
+      {{ ruler() }}
       <span>Result</span><span></span>
     </div>
     {% for t in tests %}
     <details class="test {{ t.tone }}" data-verdict="{{ t.tone }}" data-name="{{ t.name }}">
       <summary class="row">
         <span class="name">{{ t.name }}</span>
-        {% if t.change is not none %}
-        <span class="rates"><span class="unseen">from</span> {{ percent(t.before) }} <span aria-hidden="true">→</span><span class="unseen">to</span> {{ percent(t.after) }}</span>
-        {% else %}<span class="rates">No runs</span>{% endif %}
-        <span class="plot">
-          {% if t.interval %}
-          <span class="range" style="left:{{ "%.2f" | format(50 + t.interval.low * 50) }}%;right:{{ "%.2f" | format(50 - t.interval.high * 50) }}%"></span>
-          <span class="point" style="left:{{ "%.2f" | format(50 + t.change * 50) }}%"></span>
-          {% endif %}
-        </span>
+        {{ rates(t) }}
+        {{ plot(t) }}
         <span class="state tone">{{ icon(t.tone) }} {{ t.verdict }}</span>
         <span class="more" aria-hidden="true"></span>
       </summary>
@@ -99,11 +88,15 @@
           {% if t.passing %}<div><h3>Passing before the change</h3>{{ outputs(t.passing) }}</div>{% endif %}
         </div>
         {% else %}<p class="note">{{ t.no_examples }}</p>{% endif %}
+        {% if dashboard %}
+        <p><a href="{{ test_url(suite, t.name) }}">See this test in other runs</a></p>
+        {% endif %}
       </div>
     </details>
     {% endfor %}
     <div class="empty" hidden><p>No tests match.</p><button type="button" id="reset">Show all tests</button></div>
   </div>
+  {% endif %}
 </section>
 
 <section aria-labelledby="reading">
@@ -113,8 +106,10 @@
   </dl>
 </section>
 </main>
-<footer>Run {{ run_id }}, {{ started }}. Made with steadyprompt {{ version }}. This file may contain your prompts and model outputs.</footer>
+<footer>Run {{ run_id }}, {{ started }}. Made with steadyprompt {{ version }}. This {{ "page" if dashboard else "file" }} may contain your prompts and model outputs.</footer>
 </div>
+{% if tests or not dashboard %}
 <script>{{ script }}</script>
+{% endif %}
 </body>
 </html>

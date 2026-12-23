@@ -1,0 +1,55 @@
+{% extends "page.html.j2" %}
+{% block title %}Runs{% endblock %}
+{% block crumbs %}{% endblock %}
+{% block main %}
+<h1>Runs</h1>
+<p class="note">Stored in {{ folder }}</p>
+{% if suites | length > 2 %}
+<nav class="filters suites" aria-label="Suites">
+  {% for label, url, current in suites %}
+  <a class="choice" href="{{ url }}"{% if current %} aria-current="true"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
+{% endif %}
+{% if runs %}
+<table class="runs" role="table">
+  <thead role="rowgroup"><tr role="row">
+    <th role="columnheader" scope="col">Result</th>
+    <th role="columnheader" scope="col">Suite</th>
+    <th role="columnheader" scope="col">Compared</th>
+    <th role="columnheader" scope="col">Started</th>
+    <th role="columnheader" scope="col" class="number">Calls</th>
+    <th role="columnheader" scope="col" class="number">Cost</th>
+  </tr></thead>
+  <tbody role="rowgroup">
+    {% for r in runs %}
+    <tr role="row" class="{{ r.tone }}">
+      <td role="cell" class="result"><a href="{{ r.url }}">{{ icon(r.tone) }} <span>{{ r.title }}</span></a><span class="line">{{ r.line }}</span></td>
+      <td role="cell">{{ r.suite }}</td>
+      <td role="cell">{{ r.before_source }} <span aria-hidden="true">→</span><span class="unseen">with</span> {{ r.after_source }}</td>
+      <td role="cell">{{ r.started }}</td>
+      <td role="cell" class="number">{% if r.calls %}{{ r.calls }}<span class="unit"> calls</span>{% endif %}</td>
+      <td role="cell" class="number">{{ r.cost or "" }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% elif not any_runs %}
+<div class="blank">
+  <h2>No runs yet</h2>
+  <p>Run <code>steadyprompt run</code> in this folder, then reload this page.</p>
+</div>
+{% elif page > 1 %}
+<div class="blank"><h2>No runs on this page</h2><p>Go back to newer runs.</p></div>
+{% else %}
+<div class="blank"><h2>No runs of this suite</h2><p>Nothing is stored for {{ suite }}. <a href="/">Show all runs</a></p></div>
+{% endif %}
+{% if newer or older %}
+<nav class="pages" aria-label="Pages">
+  {% if newer %}<a href="{{ newer }}">Newer runs</a>{% endif %}
+
+  {% if older %}<a href="{{ older }}">Older runs</a>{% endif %}
+
+</nav>
+{% endif %}
+{% endblock %}

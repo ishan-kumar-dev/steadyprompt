@@ -2,7 +2,7 @@
 
 **Project:** Prompt regression testing tool (`steadyprompt`)
 **Plan:** [docs/plans/2026-12-23-prompt-regression-tool.md](docs/plans/2026-12-23-prompt-regression-tool.md)
-**Status:** Phase 6 prepared: the benchmark is built and rehearsed offline, and the package installs cleanly. Nothing has called the live Claude API or run on GitHub yet.
+**Status:** Phase 7 done, so everything in the plan is built. Phase 6 still needs its live benchmark. Nothing has called the live Claude API or run on GitHub yet.
 **Last updated:** 2026-12-24
 
 ## Next
@@ -57,9 +57,9 @@
 - [ ] 23. Release v1: package and changelog ready, waiting for tasks 21 and 22, a licence and approval to publish
 
 ### Phase 7: Local dashboard
-- [ ] 24. Read-only server
-- [ ] 25. Screens
-- [ ] 26. `dashboard` command
+- [x] 24. Read-only server
+- [x] 25. Screens
+- [x] 26. `dashboard` command
 
 ## Decisions
 | Date | Decision | Reason |
@@ -88,6 +88,9 @@
 | 2026-12-24 | Benchmark results can be met, missed or not settled | Small samples cannot prove a 5% limit. The plan only had met or missed |
 | 2026-12-24 | 110 live runs on an unchanged prompt | With 60, not even zero false alarms could settle the 5% target |
 | 2026-12-24 | PromptVerdict's rules are rebuilt from its code at commit `ee04e86` and replayed on our answers | Same data for every method, without running a third-party tool |
+| 2026-12-24 | The dashboard opens the store in SQLite's read-only mode | It cannot change runs, even through a bug |
+| 2026-12-24 | The dashboard checks the Host header and has no password | Stops websites reading prompts. Other accounts on the same computer still could, and the README says so |
+| 2026-12-24 | Unfinished runs show as "Not finished" in the dashboard | The store cannot tell a running run from a crashed one |
 
 ## Known limits
 - `run` takes several seconds to start on the development machine, mostly loading the Anthropic SDK (about 9 seconds when measured).
@@ -109,3 +112,4 @@
 - **2026-12-23:** Tasks 18 to 20: design and wording approved, HTML reporter built, `--html` added to `run` and `report`.
 - **2026-12-24:** Task 21: built the GitHub Action, its job summary, a setup guide and a CI self-test that needs no key.
 - **2026-12-24:** Phase 6: built the benchmark with a hard spending limit, rehearsed it offline, added the changelog, and tested the built package in a clean environment.
+- **2026-12-24:** Phase 7: built the read-only dashboard with run history, run detail and test history, plus the `dashboard` command. Checked in a browser with made-up runs.

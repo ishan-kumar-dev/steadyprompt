@@ -23,13 +23,37 @@ COMMIT;
 """
 
 
+# Every condition is always present, so that no SQL is ever put together from input.
+_MATCHING = """
+WHERE (:suite IS NULL OR json_extract(data, '$.suite.name') = :suite)
+AND (:test IS NULL OR EXISTS (
+    SELECT 1 FROM json_each(runs.data, '$.results') AS result
+    WHERE json_extract(result.value, '$.test_id') = :test
+))
+"""
+
+
 class StoreError(Exception):
     pass
 
 
+class RunNotFoundError(StoreError):
+    pass
+
+
 class Store:
-    def __init__(self, path: Path, *, store_outputs: bool = True) -> None:
+    def __init__(self, path: Path, *, store_outputs: bool = True, read_only: bool = False) -> None:
         self._store_outputs = store_outputs
+        if read_only:
+            address = f"{path.resolve().as_uri()}?mode=ro"
+            self._connection = sqlite3.connect(address, uri=True, autocommit=True)
+            try:
+                if self._version(path) == 0:
+                    raise StoreError(f"{path} has no runs in it")
+            except BaseException:
+                self.close()
+                raise
+            return
         if not path.parent.exists():
             path.parent.mkdir(parents=True)
             # Outputs can be sensitive, so keep a new folder out of git.
@@ -40,12 +64,15 @@ class Store:
         # loses nothing; a power cut could lose the last few samples.
         self._connection.execute("PRAGMA journal_mode = WAL")
         self._connection.execute("PRAGMA synchronous = NORMAL")
-        version = self._connection.execute("PRAGMA user_version").fetchone()[0]
+        if self._version(path) == 0:
+            self._connection.executescript(_SCHEMA)
+
+    def _version(self, path: Path) -> int:
+        version = int(self._connection.execute("PRAGMA user_version").fetchone()[0])
         if version > SCHEMA_VERSION:
             self.close()
             raise StoreError(f"{path} was written by a newer version of steadyprompt")
-        if version == 0:
-            self._connection.executescript(_SCHEMA)
+        return version
 
     def __enter__(self) -> Self:
         return self
@@ -85,8 +112,25 @@ class Store:
     def get_run(self, run_id: str) -> Run:
         row = self._connection.execute("SELECT data FROM runs WHERE id = ?", (run_id,)).fetchone()
         if row is None:
-            raise StoreError(f"no stored run called {run_id!r}")
+            raise RunNotFoundError(f"no stored run called {run_id!r}")
         return Run.model_validate_json(row[0])
+
+    def runs(
+        self, *, suite: str | None = None, test: str | None = None, limit: int = -1, offset: int = 0
+    ) -> tuple[Run, ...]:
+        """Newest first. `test` keeps only runs with a result for that test."""
+        rows = self._connection.execute(
+            f"SELECT data FROM runs {_MATCHING} "  # noqa: S608 - a constant, not input
+            "ORDER BY started_at DESC LIMIT :limit OFFSET :offset",
+            {"suite": suite, "test": test, "limit": limit, "offset": offset},
+        )
+        return tuple(Run.model_validate_json(row[0]) for row in rows)
+
+    def suites(self) -> tuple[str, ...]:
+        rows = self._connection.execute(
+            "SELECT DISTINCT json_extract(data, '$.suite.name') AS name FROM runs ORDER BY name"
+        )
+        return tuple(row[0] for row in rows)
 
     def samples(self, run_id: str) -> tuple[Sample, ...]:
         """In the order they were collected."""

@@ -96,6 +96,7 @@ You can change these limits in the suite file with `margin` (0.30), `alpha` (0.0
 | `steadyprompt check` | Validate and estimate, with no model calls |
 | `steadyprompt run` | Compare the two versions |
 | `steadyprompt report [run]` | Show a stored run again |
+| `steadyprompt dashboard` | Browse stored runs in your browser |
 
 Useful options for `run`: `--baseline`, `--budget`, `--html`, `--json`, `--markdown`, `--fail-on-inconclusive`, `--no-store-outputs`.
 
@@ -106,6 +107,17 @@ Useful options for `run`: `--baseline`, `--budget`, `--html`, `--json`, `--markd
 | 2 | Something in your files or command needs fixing |
 | 3 | Inconclusive, only with `--fail-on-inconclusive` |
 | 4 | The run could not be completed |
+
+## Dashboard
+
+The dashboard lists your stored runs and shows how one test did across them. It is an optional extra:
+
+```
+uv tool install ".[dashboard]"
+steadyprompt dashboard
+```
+
+Run it in the folder that holds your `.steadyprompt/` folder. It can't change your runs, and other computers can't reach it. There is no password, so other people signed in to the same computer could open it while it is running. Use `--port` to change the port and `--no-open` to leave your browser alone.
 
 ## Pull requests
 

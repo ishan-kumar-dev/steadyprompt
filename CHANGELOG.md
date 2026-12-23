@@ -8,5 +8,6 @@ First version.
 - Extra runs only for tests that are still unclear, with a limit on false alarms across the whole suite.
 - Seven grading rules, call budgets, and cost estimates before any spending.
 - `init`, `check`, `run` and `report` commands.
+- An optional local dashboard, `steadyprompt dashboard`, for browsing past runs.
 - Terminal, HTML, JSON and Markdown results.
 - A GitHub Action that fails a pull request only when a regression is confirmed.

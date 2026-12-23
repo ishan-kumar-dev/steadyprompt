@@ -1,0 +1,21 @@
+{% from "parts.html.j2" import icon, plot, rates, ruler %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{% endblock %}: steadyprompt</title>
+<style>{% include "report.css" %}{% include "dashboard.css" %}</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<div class="wrap">
+{% block crumbs %}<nav class="crumbs" aria-label="Dashboard"><a href="/">All runs</a></nav>{% endblock %}
+
+<main id="main" tabindex="-1">
+{% block main %}{% endblock %}
+</main>
+<footer>steadyprompt {{ version }}. Only this computer can open these pages, and they cannot change your runs.</footer>
+</div>
+</body>
+</html>

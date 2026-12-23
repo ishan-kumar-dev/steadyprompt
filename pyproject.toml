@@ -18,18 +18,26 @@ dependencies = [
 [project.scripts]
 steadyprompt = "steadyprompt.cli:main"
 
+[project.optional-dependencies]
+dashboard = [
+    "fastapi>=0.168.4",
+    "uvicorn>=0.58.0",
+]
+
 [build-system]
 requires = ["uv_build>=0.13.13,<0.14.0"]
 build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "fastapi>=0.168.4",
     "mypy>=2.5.0",
     "pytest>=9.2.0",
     "ruff>=0.17.8",
     "scipy>=1.18.1",
     "scipy-stubs>=1.18.1.2",
     "types-pyyaml>=6.0.12.20261223",
+    "uvicorn>=0.58.0",
 ]
 
 [tool.pytest.ini_options]

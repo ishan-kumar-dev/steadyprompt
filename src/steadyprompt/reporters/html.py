@@ -8,6 +8,7 @@ from collections import Counter
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote, urlencode
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 from markupsafe import Markup
@@ -16,6 +17,7 @@ from steadyprompt.models import (
     Grader,
     PromptVersion,
     Run,
+    RunStatus,
     Sample,
     TestCase,
     TestResult,
@@ -24,6 +26,7 @@ from steadyprompt.models import (
 )
 from steadyprompt.reporters.summary import (
     ORDER,
+    Summary,
     cost_text,
     headline,
     safe_text,
@@ -35,7 +38,7 @@ _FOLDER = Path(__file__).parent
 _FAILING_SHOWN = 3
 _LONGEST_TEXT = 4_000
 
-_TONES = {
+TONES = {
     Verdict.REGRESSED: "worse",
     Verdict.INCONCLUSIVE: "unclear",
     Verdict.IMPROVED: "better",
@@ -60,13 +63,29 @@ def _finalize(value: object) -> object:
     return safe_text(value) if type(value) is str else value
 
 
-_ENVIRONMENT = Environment(
-    loader=FileSystemLoader([_FOLDER / "templates", _FOLDER / "assets"]),
+def test_url(suite: str, name: str) -> str:
+    """Where the dashboard shows one test's history."""
+    return "/test?" + urlencode({"suite": suite, "name": name}, quote_via=quote, safe="")
+
+
+ENVIRONMENT = Environment(
+    loader=FileSystemLoader(
+        [
+            _FOLDER / "templates",
+            _FOLDER / "assets",
+            _FOLDER.parent / "dashboard" / "templates",
+            _FOLDER.parent / "dashboard" / "static",
+        ]
+    ),
     autoescape=True,
     trim_blocks=True,
     undefined=StrictUndefined,
     finalize=_finalize,
 )
+ENVIRONMENT.globals["test_url"] = test_url
+
+_SCRIPT = (_FOLDER / "assets" / "report.js").read_text(encoding="utf-8")
+SCRIPT_HASH = f"sha256-{base64.b64encode(hashlib.sha256(_SCRIPT.encode()).digest()).decode()}"
 
 
 def _shorten(text: str) -> str:
@@ -128,8 +147,31 @@ def _outputs(samples: Iterable[Sample], limit: int) -> list[dict[str, Any]]:
     ]
 
 
-def _test(result: TestResult, case: TestCase, samples: list[Sample]) -> dict[str, Any]:
+def dashboard_headline(run: Run, summary: Summary) -> tuple[str, str, list[str]]:
+    """The dashboard can be open during a run, which a report never is."""
+    if run.status is RunStatus.RUNNING:
+        return (
+            "Not finished",
+            "unclear",
+            ["This run is still going, or it stopped without saving a result. Reload to check."],
+        )
+    return headline(run, summary)
+
+
+def result_row(result: TestResult) -> dict[str, Any]:
+    """What the shared row parts need."""
     before, after = result.baseline.pass_rate, result.candidate.pass_rate
+    return {
+        "tone": TONES[result.verdict],
+        "verdict": verdict_text(result.verdict),
+        "before": before,
+        "after": after,
+        "change": None if before is None or after is None else after - before,
+        "interval": result.interval,
+    }
+
+
+def _test(result: TestResult, case: TestCase, samples: list[Sample]) -> dict[str, Any]:
     failing = [s for s in samples if s.version is VersionRole.CANDIDATE and s.passed is False]
     passing = [s for s in samples if s.version is VersionRole.BASELINE and s.passed]
     errors = sum(s.error is not None for s in samples)
@@ -140,14 +182,8 @@ def _test(result: TestResult, case: TestCase, samples: list[Sample]) -> dict[str
         no_examples = "Nothing failed after the change."
     else:
         no_examples = "Outputs were not stored for this run."
-    return {
+    return result_row(result) | {
         "name": result.test_id,
-        "tone": _TONES[result.verdict],
-        "verdict": verdict_text(result.verdict),
-        "before": before,
-        "after": after,
-        "change": None if before is None or after is None else after - before,
-        "interval": result.interval,
         "before_count": f"{result.baseline.passes} of {result.baseline.runs}",
         "after_count": f"{result.candidate.passes} of {result.candidate.runs}",
         "stopped": _STOPPED.get(result.stopping_reason or ""),
@@ -196,22 +232,27 @@ def _guide(run: Run) -> list[tuple[str, str, str]]:
     ]
 
 
-def to_html(run: Run, samples: Iterable[Sample]) -> str:
-    """The whole report as one page."""
+def to_html(run: Run, samples: Iterable[Sample], *, dashboard: bool = False) -> str:
+    """The whole report as one page. In the dashboard it also links to the other pages."""
     summary = summarise(run)
-    title, tone, lines = headline(run, summary)
+    title, tone, lines = (dashboard_headline if dashboard else headline)(run, summary)
     note, diffs = _changes(run.baseline, run.candidate)
     cases = {case.id: case for case in run.suite.tests}
     by_test: dict[str, list[Sample]] = {}
     for sample in samples:
         by_test.setdefault(sample.test_id, []).append(sample)
     limit = f" of {run.suite.max_calls:,}" if run.suite.max_calls is not None else ""
-    script = (_FOLDER / "assets" / "report.js").read_text(encoding="utf-8")
-    digest = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
-    return _ENVIRONMENT.get_template("report.html.j2").render(
+    totals = [
+        ("Calls", f"{run.calls:,}{limit}"),
+        ("Cost", cost_text(run.cost_usd).capitalize()),
+    ]
+    if dashboard and run.status is RunStatus.RUNNING:
+        totals = []  # only saved at the end
+    return ENVIRONMENT.get_template("report.html.j2").render(
         # The package's own file. The browser runs it only if it matches the hash exactly.
-        script=Markup(script),  # noqa: S704
-        script_hash=f"sha256-{digest}",
+        script=Markup(_SCRIPT),  # noqa: S704
+        script_hash=SCRIPT_HASH,
+        dashboard=dashboard,
         title=title,
         tone=tone,
         lines=lines,
@@ -221,13 +262,12 @@ def to_html(run: Run, samples: Iterable[Sample]) -> str:
             ("Before", run.baseline.source),
             ("After", run.candidate.source),
             ("Model", run.candidate.model),
-            ("Calls", f"{run.calls:,}{limit}"),
-            ("Cost", cost_text(run.cost_usd).capitalize()),
+            *totals,
         ],
         change_note=note,
         diffs=diffs,
         filters=[("all", "All", len(run.results))]
-        + [(_TONES[v], _FILTERS[v], len(summary.groups[v])) for v in ORDER],
+        + [(TONES[v], _FILTERS[v], len(summary.groups[v])) for v in ORDER],
         tests=[
             _test(r, cases[r.test_id], by_test.get(r.test_id, []))
             for v in ORDER

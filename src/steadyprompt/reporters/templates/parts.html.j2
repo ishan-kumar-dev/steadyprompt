@@ -1,0 +1,21 @@
+{% macro percent(rate) %}{{ "%.0f%%" | format(rate * 100) }}{% endmacro %}
+{% macro points(value) %}{{ ("%+.0f" | format(value * 100)).replace("-", "−") }}{% endmacro %}
+{# Drawn rather than typed: fonts disagree about how these symbols look. #}
+{% macro icon(tone) %}<svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
+{%- if tone == "worse" %}<path d="M3 3l10 10M13 3L3 13"/>
+{%- elif tone == "clear" %}<path d="M2 8.5l4 4L14 4"/>
+{%- elif tone == "better" %}<path d="M8 3l5.5 10h-11z" fill="var(--tone)"/>
+{%- else %}<path d="M4.5 5.5a3.5 3.5 0 1 1 5 3.2Q8 9.4 8 10.5M8 12.4v2.6"/>
+{%- endif %}</svg>{% endmacro %}
+{% macro rates(t) %}{% if t.change is not none %}
+        <span class="rates"><span class="unseen">from</span> {{ percent(t.before) }} <span aria-hidden="true">→</span><span class="unseen">to</span> {{ percent(t.after) }}</span>
+        {% else %}<span class="rates">No runs</span>{% endif %}{% endmacro %}
+{% macro ruler() %}<span class="ruler"><span class="ruler-title">worse ← change in points → better</span>
+        {% for at, label in [(0, "−100"), (25, "−50"), (50, "0"), (75, "+50"), (100, "+100")] %}<span class="tick" style="left:{{ at }}%">{{ label }}</span>{% endfor %}
+      </span>{% endmacro %}
+{% macro plot(t) %}<span class="plot">
+          {% if t.interval %}
+          <span class="range" style="left:{{ "%.2f" | format(50 + t.interval.low * 50) }}%;right:{{ "%.2f" | format(50 - t.interval.high * 50) }}%"></span>
+          <span class="point" style="left:{{ "%.2f" | format(50 + t.change * 50) }}%"></span>
+          {% endif %}
+        </span>{% endmacro %}

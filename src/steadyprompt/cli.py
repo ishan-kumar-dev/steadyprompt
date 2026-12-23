@@ -4,8 +4,9 @@ import asyncio
 import os
 import sys
 import traceback
+import webbrowser
 from collections.abc import Iterable, Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from enum import IntEnum
 from importlib.resources import files
 from pathlib import Path
@@ -323,6 +324,32 @@ def report(
     _write_html(stored, samples, html_target, console)
     _write_json(stored, json_target)
     _write_markdown(stored, markdown_target)
+
+
+@app.command()
+def dashboard(
+    port: Annotated[int, typer.Option(min=1, max=65535, help="Where to serve it.")] = 8340,
+    open_browser: Annotated[
+        bool, typer.Option("--open/--no-open", help="Open it in your browser.")
+    ] = True,
+) -> None:
+    """Browse stored runs in your browser. Only this computer can open it."""
+    try:
+        from steadyprompt.dashboard.app import open_socket, serve
+    except ModuleNotFoundError as error:
+        if error.name not in ("fastapi", "uvicorn"):
+            raise
+        _fail('the dashboard is an optional extra. Install "steadyprompt[dashboard]" to add it')
+    try:
+        listener = open_socket(port)
+    except OSError as error:
+        _fail(f"cannot use port {port}: {error.strerror}. Choose another with --port")
+    address = f"http://127.0.0.1:{port}"
+    _console().print(f"Dashboard: {address}\nPress Ctrl+C to stop.")
+    if open_browser:
+        webbrowser.open(address)
+    with suppress(KeyboardInterrupt), listener:
+        serve(STORE_PATH, listener)
 
 
 @app.command()
