@@ -21,6 +21,7 @@ from steadyprompt.models import PromptVersion, Run, Sample, Suite
 from steadyprompt.providers.base import Provider
 from steadyprompt.providers.prices import DEFAULT_MAX_TOKENS, cost_ceiling
 from steadyprompt.reporters.json import to_json
+from steadyprompt.reporters.markdown import to_markdown
 from steadyprompt.reporters.summary import Outcome, cost_text, summarise
 from steadyprompt.reporters.terminal import clean, print_examples, print_run, symbols
 from steadyprompt.runner import Progress, build_request, run_comparison
@@ -55,6 +56,9 @@ BaselineOption = Annotated[
 ]
 BudgetOption = Annotated[int | None, typer.Option(min=1, help="The most calls to make.")]
 HtmlOption = Annotated[str | None, typer.Option("--html", help="Write an HTML report here.")]
+MarkdownOption = Annotated[
+    str | None, typer.Option("--markdown", help="Write a Markdown summary here.")
+]
 JsonOption = Annotated[str | None, typer.Option("--json", help="Write JSON here. - for stdout.")]
 
 
@@ -101,6 +105,11 @@ def _write_json(run: Run | None, target: str | None) -> None:
         typer.echo(to_json(run))
     elif target is not None:
         _write_file(target, to_json(run) + "\n")
+
+
+def _write_markdown(run: Run | None, target: str | None) -> None:
+    if target is not None:
+        _write_file(target, to_markdown(run))
 
 
 def _write_html(run: Run, samples: Iterable[Sample], target: str | None, console: Console) -> None:
@@ -216,6 +225,7 @@ def run(
     budget: BudgetOption = None,
     html_target: HtmlOption = None,
     json_target: JsonOption = None,
+    markdown_target: MarkdownOption = None,
     fail_on_inconclusive: Annotated[
         bool, typer.Option("--fail-on-inconclusive", help="Exit with 3 if any test is unclear.")
     ] = False,
@@ -229,7 +239,7 @@ def run(
 ) -> None:
     """Compare the changed prompt with the approved one."""
     console = _console(stderr=json_target == "-")
-    _check_folders(html_target, json_target)
+    _check_folders(html_target, json_target, markdown_target)
     suite, approved, changed = _load(suite_path, baseline, budget)
     if approved.content_hash == changed.content_hash and not force:
         text = f"Nothing has changed since {approved.source}, so no calls were made."
@@ -237,6 +247,7 @@ def run(
         if html_target is not None:
             console.print(Text("There is nothing to compare, so no HTML report was written."))
         _write_json(None, json_target)
+        _write_markdown(None, markdown_target)
         return
     print_estimate(suite, approved, changed, console)
     console.print()
@@ -264,6 +275,7 @@ def run(
     print_run(finished, console)
     _write_html(finished, samples, html_target, console)
     _write_json(finished, json_target)
+    _write_markdown(finished, markdown_target)
     code = {
         Outcome.CLEAR: Exit.OK,
         Outcome.REGRESSED: Exit.REGRESSED,
@@ -291,6 +303,7 @@ def report(
     run_id: Annotated[str | None, typer.Argument(help="Defaults to the latest run.")] = None,
     html_target: HtmlOption = None,
     json_target: JsonOption = None,
+    markdown_target: MarkdownOption = None,
 ) -> None:
     """Show a stored run again, with examples of failing outputs."""
     console = _console(stderr=json_target == "-")
@@ -309,6 +322,7 @@ def report(
     print_examples(stored, samples, console)
     _write_html(stored, samples, html_target, console)
     _write_json(stored, json_target)
+    _write_markdown(stored, markdown_target)
 
 
 @app.command()
@@ -354,13 +368,13 @@ def _main(
     pass
 
 
-def main() -> None:
+def main(arguments: list[str] | None = None) -> None:
     # Windows pipes often use an old encoding; UTF-8 lets redirected output keep its symbols.
     for stream in (sys.stdout, sys.stderr):
         if not stream.isatty() and hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
     try:
-        app()
+        app(arguments)
     except Exception:
         # Python would exit with 1, which means "regression confirmed" here.
         traceback.print_exc()

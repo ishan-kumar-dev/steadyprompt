@@ -11,6 +11,8 @@ from steadyprompt.models import Run, RunStatus, TestResult, Verdict
 ORDER = (Verdict.REGRESSED, Verdict.INCONCLUSIVE, Verdict.IMPROVED, Verdict.NO_REGRESSION)
 
 
+_NAMED_IN_HEADLINE = 3
+
 _ESCAPES = re.compile(
     r"(?:\x1b\[|\x9b)[0-?]*[ -/]*[@-~]"  # colours and cursor movement
     r"|(?:\x1b\]|\x9d)[^\x07\x1b\x9c]*(?:\x07|\x1b\\|\x9c)?"  # window titles and links
@@ -79,3 +81,39 @@ def safe_text(text: str) -> str:
             or "\u2066" <= c <= "\u2069"
         )
     )
+
+
+def headline(run: Run, summary: Summary) -> tuple[str, str, list[str]]:
+    """Title, tone and explanation."""
+    total = len(run.results)
+    noun = "test" if total == 1 else "tests"
+    worse = summary.groups[Verdict.REGRESSED]
+    unclear = summary.groups[Verdict.INCONCLUSIVE]
+    match summary.outcome:
+        case Outcome.REGRESSED:
+            lines = [f"{len(worse)} of {total} {noun} got worse."]
+            lines += [
+                f"{r.test_id} now passes {r.candidate.pass_rate:.0%} of the time, "
+                f"down from {r.baseline.pass_rate:.0%}."
+                for r in worse[:_NAMED_IN_HEADLINE]
+            ]
+            return "Regression confirmed", "worse", lines
+        case Outcome.UNCLEAR:
+            verb = "is" if len(unclear) == 1 else "are"
+            lines = [f"{len(unclear)} of {total} {noun} {verb} still unclear."]
+            if run.suite.max_calls and any(r.stopping_reason == "budget" for r in unclear):
+                lines.append(
+                    f"The {run.suite.max_calls:,}-call budget ran out before they were settled. "
+                    "Allow more calls with --budget."
+                )
+            return "No regression confirmed", "unclear", lines
+        case Outcome.CLEAR:
+            drop = f"{run.suite.margin * 100:.0f} points or more"
+            line = f"No large drop ({drop}) was found in {total} {noun}."
+            return "No regression detected", "clear", [line]
+        case Outcome.INCOMPLETE:
+            return "Run incomplete", "unclear", ["Too many calls to the model failed."]
+        case Outcome.INTERRUPTED:
+            return "Run interrupted", "unclear", ["These results are partial."]
+        case Outcome.FAILED:
+            return "Run failed", "worse", [run.error or "The run stopped because of an error."]

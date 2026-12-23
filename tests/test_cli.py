@@ -229,7 +229,7 @@ def test_init_adds_to_an_existing_gitignore(tmp_path: Path) -> None:
 
 
 def test_a_crash_is_never_mistaken_for_a_regression(monkeypatch: pytest.MonkeyPatch) -> None:
-    def crash() -> None:
+    def crash(_: object) -> None:
         raise RuntimeError("bug")
 
     monkeypatch.setattr(cli, "app", crash)
@@ -279,3 +279,12 @@ def test_an_unchanged_prompt_says_no_html_was_written(folder: Path) -> None:
     assert result.exit_code == 0
     assert "no HTML report" in result.output
     assert not (folder / "out.html").exists()
+
+
+def test_markdown_can_be_written(use: Use, folder: Path) -> None:
+    use(rates(1, 0))
+    run("run", "--markdown", "out.md")
+    assert "Regression confirmed" in (folder / "out.md").read_text(encoding="utf-8")
+    (folder / "new.yaml").write_text((folder / "old.yaml").read_text(), encoding="utf-8")
+    run("run", "--markdown", "out.md")
+    assert "Nothing changed" in (folder / "out.md").read_text(encoding="utf-8")

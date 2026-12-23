@@ -2,12 +2,12 @@
 
 **Project:** Prompt regression testing tool (`steadyprompt`)
 **Plan:** [docs/plans/2026-12-23-prompt-regression-tool.md](docs/plans/2026-12-23-prompt-regression-tool.md)
-**Status:** Phase 4 built. Phase 3 still has two checks that need a person: a live call, and a timed first use.
-**Last updated:** 2026-12-23
+**Status:** Phase 5 built and tested in a simulated job. It has not run on GitHub, and nothing has called the live Claude API yet.
+**Last updated:** 2026-12-24
 
 ## Next
 1. Finish tasks 11, 16 and 17: run against the live API, and time someone new to the tool (target: under 10 minutes)
-2. Phase 5: task 21 (GitHub Action), which needs a GitHub test repository
+2. Finish task 21: push to GitHub, confirm CI passes there, then try a regression, an unchanged prompt and a fork in a test repository
 
 ## Phases
 
@@ -48,7 +48,7 @@
 - [x] 20. Connect to the CLI
 
 ### Phase 5: GitHub Action
-- [ ] 21. Action
+- [ ] 21. Action: built, tested in a simulated job, not yet run on GitHub
 
 ### Phase 6: Benchmark and release
 - [ ] 22. Known-effect benchmark (cost approval)
@@ -81,6 +81,8 @@
 | 2026-12-23 | A low budget triggers a warning with the simulated detection rate | Users should know what they give up before spending |
 | 2026-12-23 | SciPy is a test-only dependency | Importing it doubled the start-up time; results are identical without it |
 | 2026-12-23 | Approved: replace "No drop of 30+ points" with "No large drop found" on every surface | In a check of 12 simulated suites, half of the passing tests had a 95% interval reaching past -30, because the verdict accepts about a 1 in 10 miss rate |
+| 2026-12-24 | The Action skips, with a warning, new prompts and changed prompts from forks or Dependabot | Failing would block pull requests that did nothing wrong, and a warning shows they were not checked |
+| 2026-12-24 | The Action refuses `pull_request_target` and pins other actions to exact commits | Both protect the API key |
 
 ## Known limits
 - `run` takes several seconds to start on the development machine, mostly loading the Anthropic SDK (about 9 seconds when measured).
@@ -100,3 +102,4 @@
 - **2026-12-23:** Phase 3: built terminal and JSON output, budget estimates, live progress, the `init`, `check`, `run` and `report` commands, and the README.
 - **2026-12-23:** Task 18: designed the HTML report. Four review pages are built from real engine runs by `design/preview.py`.
 - **2026-12-23:** Tasks 18 to 20: design and wording approved, HTML reporter built, `--html` added to `run` and `report`.
+- **2026-12-24:** Task 21: built the GitHub Action, its job summary, a setup guide and a CI self-test that needs no key.

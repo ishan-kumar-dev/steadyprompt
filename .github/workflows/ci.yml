@@ -19,3 +19,31 @@ jobs:
       - run: uv run ruff format --check
       - run: uv run mypy src
       - run: uv run pytest
+  action:
+    # Runs the action against a local stand-in for the Claude API, so it needs no key.
+    runs-on: ubuntu-latest
+    env:
+      ANTHROPIC_BASE_URL: http://127.0.0.1:8931
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: |
+          uv run --no-dev steadyprompt init demo
+          python3 tests/standin_server.py &
+          curl --silent --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8931
+      - id: broken
+        continue-on-error: true
+        uses: ./
+        with:
+          anthropic-api-key: test
+          suite: demo/steadyprompt.yaml
+          report-name: broken-prompt
+      - name: The broken prompt must fail the check
+        env:
+          RESULT: ${{ steps.broken.outcome }}
+        run: test "$RESULT" = failure
+      - run: cp demo/prompts/triage.approved.yaml demo/prompts/triage.yaml
+      - name: An unchanged prompt must pass
+        uses: ./
+        with:
+          suite: demo/steadyprompt.yaml

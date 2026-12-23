@@ -97,7 +97,7 @@ You can change these limits in the suite file with `margin` (0.30), `alpha` (0.0
 | `steadyprompt run` | Compare the two versions |
 | `steadyprompt report [run]` | Show a stored run again |
 
-Useful options for `run`: `--baseline`, `--budget`, `--html`, `--json`, `--fail-on-inconclusive`, `--no-store-outputs`.
+Useful options for `run`: `--baseline`, `--budget`, `--html`, `--json`, `--markdown`, `--fail-on-inconclusive`, `--no-store-outputs`.
 
 | Exit code | Meaning |
 |---|---|
@@ -106,6 +106,10 @@ Useful options for `run`: `--baseline`, `--budget`, `--html`, `--json`, `--fail-
 | 2 | Something in your files or command needs fixing |
 | 3 | Inconclusive, only with `--fail-on-inconclusive` |
 | 4 | The run could not be completed |
+
+## Pull requests
+
+The GitHub Action fails a pull request when a regression is confirmed. See [how to set it up](docs/github-action.md).
 
 ## Privacy
 

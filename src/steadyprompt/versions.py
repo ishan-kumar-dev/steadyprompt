@@ -13,6 +13,11 @@ from pydantic import ValidationError
 from steadyprompt.config import Config, ConfigError, describe, parse_yaml, read_text
 from steadyprompt.models import PromptVersion, Suite
 
+
+class MissingBaselineError(ConfigError):
+    """The prompt is new, so the baseline does not have it."""
+
+
 # Request fields the tool sets itself.
 _RESERVED_SETTINGS = {"model", "messages", "stream", "system"}
 
@@ -28,7 +33,7 @@ def render(version: PromptVersion, variables: Mapping[str, Any]) -> tuple[str | 
     return system, _templates.from_string(version.template).render(variables)
 
 
-def _git(folder: Path, *arguments: str) -> str | None:
+def run_git(folder: Path, *arguments: str) -> str | None:
     """Output of a read-only git command, or None if it fails."""
     try:
         result = subprocess.run(  # noqa: S603
@@ -42,17 +47,19 @@ def _git(folder: Path, *arguments: str) -> str | None:
     return result.stdout.decode("utf-8") if result.returncode == 0 else None
 
 
-def _read_from_git(ref: str, path: Path, folder: Path) -> tuple[str, str]:
+def _read_fromrun_git(ref: str, path: Path, folder: Path) -> tuple[str, str]:
     # --end-of-options stops a ref such as "--output=x" being read as an option.
-    commit = _git(folder, "rev-parse", "--verify", "--quiet", "--end-of-options", ref + "^{commit}")
+    commit = run_git(
+        folder, "rev-parse", "--verify", "--quiet", "--end-of-options", ref + "^{commit}"
+    )
     if not ref or commit is None:
         raise ConfigError(f"baseline: {ref!r} is not a commit, branch or tag in this repository")
     commit = commit.strip()
     relative = Path(os.path.relpath(path, folder)).as_posix()
-    text = _git(folder, "show", f"{commit}:./{relative}")
+    text = run_git(folder, "show", f"{commit}:./{relative}")
     if text is None:
-        raise ConfigError(f"{relative}: does not exist in the baseline {ref!r}")
-    return text, f"{ref} ({commit[:7]})"
+        raise MissingBaselineError(f"{relative}: does not exist in the baseline {ref!r}")
+    return text, commit[:7] if ref == commit else f"{ref} ({commit[:7]})"
 
 
 def _parse(text: str, source: str, name: str) -> PromptVersion:
@@ -87,7 +94,7 @@ def resolve_versions(
     candidate = _parse(read_text(path), "working tree", str(path))
     ref = baseline if baseline is not None else config.baseline_ref
     if ref is not None:
-        text, source = _read_from_git(ref, path, config.path.parent)
+        text, source = _read_fromrun_git(ref, path, config.path.parent)
         approved = _parse(text, source, f"{path.name} at {source}")
     else:
         assert config.baseline_path is not None  # noqa: S101  (set when there is no ref)
