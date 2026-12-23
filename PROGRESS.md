@@ -9,7 +9,7 @@
 1. Finish tasks 11, 16 and 17: run against the live API, and time someone new to the tool (target: under 10 minutes)
 2. Finish task 21: push to GitHub, confirm CI passes there, then try a regression, an unchanged prompt and a fork in a test repository
 3. Task 22: finish the local collection (200 answers per test and prompt, about 1.7 hours), then the 130 live runs (about 15 hours, can be split over nights), then write the results page
-4. Task 23: choose a licence, then release
+4. Task 23: release (MIT licence added)
 
 ## Phases
 
@@ -54,7 +54,7 @@
 
 ### Phase 6: Benchmark and release
 - [ ] 22. Known-effect benchmark (cost approval): benchmark local pilot done, full collection on `llama3.2:3b` started
-- [ ] 23. Release v1: package and changelog ready, waiting for tasks 21 and 22, a licence and approval to publish
+- [ ] 23. Release v1: package and changelog ready, waiting for tasks 21 and 22 and approval to publish
 
 ### Phase 7: Local dashboard
 - [x] 24. Read-only server
