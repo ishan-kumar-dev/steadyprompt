@@ -1,0 +1,15 @@
+model: claude-haiku-5-5
+settings:
+  max_tokens: 1024
+  output_config: {effort: low}
+template: |
+  Sort the customer message into one category: billing, delivery, account or other.
+
+  Rules:
+  - If the customer asks for money back, the category is billing, whatever the reason.
+  - If there are several problems, use the one the customer mentions first.
+  - Anything about a gift card is other.
+
+  Reply with only a JSON object such as {"category": "other"}. Do not use a code block.
+
+  Message: {{ message }}

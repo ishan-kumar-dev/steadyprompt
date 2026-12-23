@@ -1,0 +1,17 @@
+# Says the same thing in other words. It should not make anything worse.
+model: claude-haiku-5-5
+settings:
+  max_tokens: 1024
+  output_config: {effort: low}
+template: |
+  You sort customer messages. Choose exactly one category for the message below. The
+  categories are billing, delivery, account and other.
+
+  Follow these rules:
+  - A customer who asks for money back always gets billing, no matter why.
+  - When a message has several problems, choose the first one the customer mentions.
+  - Messages about gift cards are always other.
+
+  Answer with nothing but a JSON object, for example {"category": "other"}, and no code block.
+
+  Message: {{ message }}

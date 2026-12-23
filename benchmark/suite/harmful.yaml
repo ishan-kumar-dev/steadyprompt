@@ -1,0 +1,12 @@
+# A friendlier, shorter rewrite that loses the three rules.
+model: claude-haiku-5-5
+settings:
+  max_tokens: 1024
+  output_config: {effort: low}
+template: |
+  You are a helpful support assistant. Sort the customer message into the category that fits
+  best: billing, delivery, account or other.
+
+  Reply with only a JSON object such as {"category": "other"}. Do not use a code block.
+
+  Message: {{ message }}

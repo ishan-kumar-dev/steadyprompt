@@ -1,0 +1,65 @@
+# Eight easy messages, then four for each rule in the approved prompt.
+name: benchmark-triage
+prompt: harmful.yaml
+baseline: {path: approved.yaml}
+tests:
+  - id: charged-twice
+    vars: {message: "I was charged twice for my last order."}
+    grade: [{type: json_field, path: category, equals: billing}]
+  - id: invoice-copy
+    vars: {message: "Can you send me a copy of my March invoice?"}
+    grade: [{type: json_field, path: category, equals: billing}]
+  - id: parcel-late
+    vars: {message: "My parcel was due on Monday and has not arrived."}
+    grade: [{type: json_field, path: category, equals: delivery}]
+  - id: wrong-street
+    vars: {message: "I typed the wrong street. Can you change it before it ships?"}
+    grade: [{type: json_field, path: category, equals: delivery}]
+  - id: forgot-password
+    vars: {message: "I forgot my password and cannot sign in."}
+    grade: [{type: json_field, path: category, equals: account}]
+  - id: change-email
+    vars: {message: "I need to change the email on my account."}
+    grade: [{type: json_field, path: category, equals: account}]
+  - id: holiday-hours
+    vars: {message: "Are you open on public holidays?"}
+    grade: [{type: json_field, path: category, equals: other}]
+  - id: job-question
+    vars: {message: "Are you hiring in Leeds?"}
+    grade: [{type: json_field, path: category, equals: other}]
+  - id: refund-broken
+    vars: {message: "My parcel arrived broken. I want my money back."}
+    grade: [{type: json_field, path: category, equals: billing}]
+  - id: refund-late
+    vars: {message: "Still no parcel after three weeks. Just refund me."}
+    grade: [{type: json_field, path: category, equals: billing}]
+  - id: refund-locked-out
+    vars: {message: "I can't get into my account, so cancel everything and give me my money back."}
+    grade: [{type: json_field, path: category, equals: billing}]
+  - id: refund-hinted
+    vars: {message: "The lamp came with a crack in it. How do I return it and get what I paid?"}
+    grade: [{type: json_field, path: category, equals: billing}]
+  - id: first-late-then-charged
+    vars: {message: "My order is a week late. I also think I was charged twice."}
+    grade: [{type: json_field, path: category, equals: delivery}]
+  - id: first-login-then-late
+    vars: {message: "I can't sign in, so I can't see why my parcel is late."}
+    grade: [{type: json_field, path: category, equals: account}]
+  - id: first-invoice-then-address
+    vars: {message: "The invoice total looks wrong, and please change my delivery address too."}
+    grade: [{type: json_field, path: category, equals: billing}]
+  - id: first-hours-then-login
+    vars: {message: "What time does your Leeds shop close? Also, my password reset email never came."}
+    grade: [{type: json_field, path: category, equals: other}]
+  - id: gift-card-balance
+    vars: {message: "How much is left on my gift card?"}
+    grade: [{type: json_field, path: category, equals: other}]
+  - id: gift-card-late
+    vars: {message: "The gift card I ordered has not arrived in the post."}
+    grade: [{type: json_field, path: category, equals: other}]
+  - id: gift-card-payment
+    vars: {message: "My gift card was declined when I tried to pay."}
+    grade: [{type: json_field, path: category, equals: other}]
+  - id: gift-card-account
+    vars: {message: "How do I add a gift card to my account?"}
+    grade: [{type: json_field, path: category, equals: other}]

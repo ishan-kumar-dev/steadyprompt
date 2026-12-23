@@ -2,12 +2,14 @@
 
 **Project:** Prompt regression testing tool (`steadyprompt`)
 **Plan:** [docs/plans/2026-12-23-prompt-regression-tool.md](docs/plans/2026-12-23-prompt-regression-tool.md)
-**Status:** Phase 5 built and tested in a simulated job. It has not run on GitHub, and nothing has called the live Claude API yet.
+**Status:** Phase 6 prepared: the benchmark is built and rehearsed offline, and the package installs cleanly. Nothing has called the live Claude API or run on GitHub yet.
 **Last updated:** 2026-12-24
 
 ## Next
 1. Finish tasks 11, 16 and 17: run against the live API, and time someone new to the tool (target: under 10 minutes)
 2. Finish task 21: push to GitHub, confirm CI passes there, then try a regression, an unchanged prompt and a fork in a test repository
+3. Task 22: run the 600-call pilot, check the drops, get the full cost approved, then run it
+4. Task 23: choose a licence, then release
 
 ## Phases
 
@@ -51,8 +53,8 @@
 - [ ] 21. Action: built, tested in a simulated job, not yet run on GitHub
 
 ### Phase 6: Benchmark and release
-- [ ] 22. Known-effect benchmark (cost approval)
-- [ ] 23. Release v1
+- [ ] 22. Known-effect benchmark (cost approval): benchmark built and rehearsed with made-up answers, real run needs credentials and cost approval
+- [ ] 23. Release v1: package and changelog ready, waiting for tasks 21 and 22, a licence and approval to publish
 
 ### Phase 7: Local dashboard
 - [ ] 24. Read-only server
@@ -83,6 +85,9 @@
 | 2026-12-23 | Approved: replace "No drop of 30+ points" with "No large drop found" on every surface | In a check of 12 simulated suites, half of the passing tests had a 95% interval reaching past -30, because the verdict accepts about a 1 in 10 miss rate |
 | 2026-12-24 | The Action skips, with a warning, new prompts and changed prompts from forks or Dependabot | Failing would block pull requests that did nothing wrong, and a warning shows they were not checked |
 | 2026-12-24 | The Action refuses `pull_request_target` and pins other actions to exact commits | Both protect the API key |
+| 2026-12-24 | Benchmark results can be met, missed or not settled | Small samples cannot prove a 5% limit. The plan only had met or missed |
+| 2026-12-24 | 110 live runs on an unchanged prompt | With 60, not even zero false alarms could settle the 5% target |
+| 2026-12-24 | PromptVerdict's rules are rebuilt from its code at commit `ee04e86` and replayed on our answers | Same data for every method, without running a third-party tool |
 
 ## Known limits
 - `run` takes several seconds to start on the development machine, mostly loading the Anthropic SDK (about 9 seconds when measured).
@@ -103,3 +108,4 @@
 - **2026-12-23:** Task 18: designed the HTML report. Four review pages are built from real engine runs by `design/preview.py`.
 - **2026-12-23:** Tasks 18 to 20: design and wording approved, HTML reporter built, `--html` added to `run` and `report`.
 - **2026-12-24:** Task 21: built the GitHub Action, its job summary, a setup guide and a CI self-test that needs no key.
+- **2026-12-24:** Phase 6: built the benchmark with a hard spending limit, rehearsed it offline, added the changelog, and tested the built package in a clean environment.

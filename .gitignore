@@ -10,3 +10,4 @@ dist/
 .steadyprompt/
 .claude/settings.local.json
 design/pages/
+benchmark/data/

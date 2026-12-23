@@ -2,7 +2,9 @@
 name = "steadyprompt"
 version = "0.1.0"
 description = "Statistical regression testing for LLM prompts"
+readme = "README.md"
 requires-python = ">=3.13"
+keywords = ["llm", "prompt", "regression-testing", "evaluation", "claude"]
 dependencies = [
     "anthropic>=2.25.0",
     "jinja2>=3.1.6",
@@ -32,6 +34,7 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 addopts = "--strict-markers"
 
 [tool.ruff]
