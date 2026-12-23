@@ -1,11 +1,13 @@
-"""Measures steadyprompt on real Claude answers. See benchmark/README.md.
+"""Measures steadyprompt on real answers. See benchmark/README.md.
 
-`collect` and `compare` spend money. Both stop before total spending passes --max-cost.
+`collect` and `compare` spend money with Claude models. Both stop before total spending passes
+--max-cost, which is $0 unless set. Models named ollama/... run on this computer for free.
 """
 
 import argparse
 import asyncio
 import json
+import re
 import sys
 import time
 from collections import Counter, deque
@@ -23,7 +25,8 @@ from steadyprompt.config import load_config
 from steadyprompt.graders import grade
 from steadyprompt.models import PromptVersion, Run, RunStatus, Suite, TestCase
 from steadyprompt.providers.base import Completion, Provider, ProviderError, Request
-from steadyprompt.providers.prices import cost_ceiling
+from steadyprompt.providers.prices import LOCAL_PREFIX, cost_ceiling
+from steadyprompt.providers.router import RoutingProvider
 from steadyprompt.runner import build_request, run_comparison
 from steadyprompt.stats.policy import plan_comparison, typical_calls
 from steadyprompt.versions import resolve_versions
@@ -31,6 +34,7 @@ from steadyprompt.versions import resolve_versions
 HERE = Path(__file__).parent
 DATA = HERE / "data"
 RESULTS = HERE.parent / "docs" / "benchmark-results.md"
+CLAUDE = "claude-haiku-5-5"  # the model in the suite's prompt files
 VERSIONS = ("approved", "reworded", "harmful")
 SAMPLES = 200
 # Live runs of approved against each of these. With 110, one false alarm still settles the 5%
@@ -39,12 +43,24 @@ RUNS = {"approved": 110, "harmful": 20}
 _MOST_ERRORS = 50
 
 
-def load() -> tuple[Suite, dict[str, PromptVersion]]:
+def places(model: str) -> tuple[Path, Path]:
+    """Where a model's answers and results are kept, so that models never mix."""
+    if model == CLAUDE:
+        return DATA, RESULTS
+    name = re.sub(r"[^\w.-]+", "-", model.removeprefix(LOCAL_PREFIX))
+    return DATA / name, RESULTS.with_name(f"benchmark-results-{name}.md")
+
+
+def load(model: str = CLAUDE) -> tuple[Suite, dict[str, PromptVersion]]:
     config = load_config(HERE / "suite" / "steadyprompt.yaml")
     versions = {
         name: resolve_versions(replace(config, prompt_path=HERE / "suite" / f"{name}.yaml"))[1]
         for name in VERSIONS
     }
+    if model != CLAUDE:
+        # output_config is a Claude setting.
+        change = {"model": model, "settings": {"max_tokens": 1024}}
+        versions = {name: v.model_copy(update=change) for name, v in versions.items()}
     return config.suite, versions
 
 
@@ -92,9 +108,11 @@ class CappedProvider:
             _append(self._ledger, {"cost": cost, "at": datetime.now(UTC).isoformat()})
 
 
-async def collect(provider: Provider, data: Path, samples: int, concurrency: int) -> None:
+async def collect(
+    provider: Provider, data: Path, samples: int, concurrency: int, model: str = CLAUDE
+) -> None:
     """Gather answers until every test has `samples` for each version. Can be resumed."""
-    suite, versions = load()
+    suite, versions = load(model)
     have = Counter((row["version"], row["test"]) for row in _read(data / "answers.jsonl"))
     # One of each per round, so that any drift over time affects every version equally.
     jobs = deque(
@@ -127,7 +145,8 @@ async def collect(provider: Provider, data: Path, samples: int, concurrency: int
                 "detail": detail,
                 "output": answer.text,
                 "cost": answer.cost_usd,
-                "seconds": round(time.perf_counter() - started, 3),
+                # Time per answer: calls made at the same time share it.
+                "seconds": round((time.perf_counter() - started) / concurrency, 3),
             }
             _append(data / "answers.jsonl", row)
             if (done := total - len(jobs)) % 500 == 0:
@@ -143,9 +162,11 @@ async def _together(work: Callable[[], Awaitable[None]], concurrency: int) -> No
             raise result
 
 
-async def compare(provider: Provider, data: Path, runs: dict[str, int], concurrency: int) -> None:
+async def compare(
+    provider: Provider, data: Path, runs: dict[str, int], concurrency: int, model: str = CLAUDE
+) -> None:
     """Run the real tool again and again. Can be resumed."""
-    suite, versions = load()
+    suite, versions = load(model)
     done = Counter(row["pair"] for row in _read(data / "runs.jsonl"))
     for pair, wanted in runs.items():
         for number in range(done[pair], wanted):
@@ -172,8 +193,8 @@ def read_runs(data: Path) -> dict[str, list[Run]]:
     return runs
 
 
-def estimate(data: Path) -> str:
-    suite, versions = load()
+def estimate(data: Path, model: str = CLAUDE) -> str:
+    suite, versions = load(model)
     rows = _read(data / "answers.jsonl")
     plan = plan_comparison(len(suite.tests), suite.margin, suite.alpha, suite.beta)
     collecting = max(0, SAMPLES * len(versions) * len(suite.tests) - len(rows))
@@ -189,7 +210,11 @@ def estimate(data: Path) -> str:
         seconds = sum(row["seconds"] for row in rows) / len(rows)
         lines.append(
             f"Expected: ${cost * (collecting + comparing):.2f}, from {len(rows):,} real calls at "
-            f"${cost:.6f} and {seconds:.1f} seconds each."
+            f"${cost:.6f} each."
+        )
+        lines.append(
+            f"Time: {seconds * collecting / 3600:.1f} hours to collect and "
+            f"{seconds * comparing / 3600:.1f} hours to compare."
         )
     lines.append(f"If every reply used all its tokens: ${most * (collecting + comparing):.2f}.")
     spent = sum(row["cost"] for row in _read(data / "spending.jsonl"))
@@ -207,7 +232,7 @@ def _average(harm: dict[str, float], large: set[str]) -> str:
 
 def _target(name: str, finding: Finding | None, basis: str) -> str:
     if finding is None:
-        return f"| {name} | Not measured | | {basis} | Not measured |"
+        return f"| {name} | Not measured | | {basis} | **Not measured** |"
     sign = "at least" if finding.at_least else "at most"
     return (
         f"| {name} | {_percent(finding.estimate)} "
@@ -216,8 +241,8 @@ def _target(name: str, finding: Finding | None, basis: str) -> str:
     )
 
 
-def report(data: Path) -> str:
-    suite, versions = load()
+def report(data: Path, model: str = CLAUDE) -> str:
+    suite, versions = load(model)
     pool, runs = read_pool(data), read_runs(data)
     harm = analysis.drops(pool, "approved", "harmful")
     reworded = analysis.drops(pool, "approved", "reworded")
@@ -229,7 +254,8 @@ def report(data: Path) -> str:
     lines = [
         "# Benchmark Results",
         "",
-        "Generated by `uv run python -m benchmark.run report`. Do not edit by hand.",
+        f"Generated by `uv run python -m benchmark.run --model {model} report`. "
+        "Do not edit by hand.",
         "",
         f"Real answers from `{versions['approved'].model}` on one suite of {len(suite.tests)} "
         f"tests: {answers} answers per test for each prompt, then {len(same)} live runs with an "
@@ -312,30 +338,30 @@ def report(data: Path) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--model", default=CLAUDE, help="such as ollama/llama3.2:3b")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("estimate", help="show expected calls and cost, without making calls")
-    commands.add_parser("report", help="write docs/benchmark-results.md, without making calls")
+    commands.add_parser("report", help="write the results page in docs, without making calls")
     for name in ("collect", "compare"):
-        command = commands.add_parser(name, help="makes paid calls")
-        command.add_argument("--max-cost", type=float, required=True, help="total, in dollars")
+        command = commands.add_parser(name, help="calls the model")
+        command.add_argument("--max-cost", type=float, default=0.0, help="total, in dollars")
         command.add_argument("--concurrency", type=int, default=8)
         if name == "collect":
             command.add_argument("--samples", type=int, default=SAMPLES)
     options = parser.parse_args()
+    data, results = places(options.model)
     if options.command == "estimate":
-        print(estimate(DATA))
+        print(estimate(data, options.model))
         return
     if options.command == "report":
-        RESULTS.write_text(report(DATA), encoding="utf-8", newline="\n")
-        print(f"Wrote {RESULTS}")
+        results.write_text(report(data, options.model), encoding="utf-8", newline="\n")
+        print(f"Wrote {results}")
         return
-    from steadyprompt.providers.anthropic import AnthropicProvider
-
-    provider = CappedProvider(AnthropicProvider(), options.max_cost, DATA)
+    provider = CappedProvider(RoutingProvider(), options.max_cost, data)
     if options.command == "collect":
-        job = collect(provider, DATA, options.samples, options.concurrency)
+        job = collect(provider, data, options.samples, options.concurrency, options.model)
     else:
-        job = compare(provider, DATA, RUNS, options.concurrency)
+        job = compare(provider, data, RUNS, options.concurrency, options.model)
     try:
         asyncio.run(job)
     except ProviderError as error:

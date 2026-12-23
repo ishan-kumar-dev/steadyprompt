@@ -1,9 +1,11 @@
-"""What Claude calls cost. Kept apart from the SDK so that estimates stay quick."""
+"""What calls cost. Kept apart from the SDK so that estimates stay quick."""
 
 from steadyprompt.providers.base import Request
 
 # The API requires max_tokens, so this is sent when the prompt file does not set it.
 DEFAULT_MAX_TOKENS = 16_000
+
+LOCAL_PREFIX = "ollama/"  # models on this computer, which cost nothing
 
 # US dollars per million input and output tokens, checked 2026-12-23.
 # https://platform.claude.com/docs/en/about-claude/pricing
@@ -25,6 +27,8 @@ def call_cost(
     request: Request, input_tokens: int, output_tokens: int, *, cached: bool = False
 ) -> float | None:
     """Cost in dollars, or None rather than a guess."""
+    if request.model.startswith(LOCAL_PREFIX):
+        return 0.0
     price = _PRICES.get(request.model)
     if price is None or cached or not request.settings.keys() <= _STANDARD_PRICE_SETTINGS:
         return None

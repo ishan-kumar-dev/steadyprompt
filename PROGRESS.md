@@ -2,13 +2,13 @@
 
 **Project:** Prompt regression testing tool (`steadyprompt`)
 **Plan:** [docs/plans/2026-12-23-prompt-regression-tool.md](docs/plans/2026-12-23-prompt-regression-tool.md)
-**Status:** Phase 7 done, so everything in the plan is built. Phase 6 still needs its live benchmark. Nothing has called the live Claude API or run on GitHub yet.
+**Status:** Everything in the plan is built. Local models through Ollama were added so that the benchmark can run for free. Nothing has called a real model or run on GitHub yet.
 **Last updated:** 2026-12-24
 
 ## Next
 1. Finish tasks 11, 16 and 17: run against the live API, and time someone new to the tool (target: under 10 minutes)
 2. Finish task 21: push to GitHub, confirm CI passes there, then try a regression, an unchanged prompt and a fork in a test repository
-3. Task 22: run the 600-call pilot, check the drops, get the full cost approved, then run it
+3. Task 22: install Ollama, run the 600-call local pilot, check the drops and the speed, then choose a size that fits the laptop
 4. Task 23: choose a licence, then release
 
 ## Phases
@@ -91,6 +91,8 @@
 | 2026-12-24 | The dashboard opens the store in SQLite's read-only mode | It cannot change runs, even through a bug |
 | 2026-12-24 | The dashboard checks the Host header and has no password | Stops websites reading prompts. Other accounts on the same computer still could, and the README says so |
 | 2026-12-24 | Unfinished runs show as "Not finished" in the dashboard | The store cannot tell a running run from a crashed one |
+| 2026-12-24 | The benchmark runs on a local model instead of Claude | No money to spend. It tests the statistics on real answers, but says nothing about accuracy with Claude |
+| 2026-12-24 | Local models refuse unknown settings, `seed`, cloud models and prompts that do not fit | Ollama would otherwise ignore, repeat, send away or shorten them without saying so |
 
 ## Known limits
 - `run` takes several seconds to start on the development machine, mostly loading the Anthropic SDK (about 9 seconds when measured).
@@ -113,3 +115,4 @@
 - **2026-12-24:** Task 21: built the GitHub Action, its job summary, a setup guide and a CI self-test that needs no key.
 - **2026-12-24:** Phase 6: built the benchmark with a hard spending limit, rehearsed it offline, added the changelog, and tested the built package in a clean environment.
 - **2026-12-24:** Phase 7: built the read-only dashboard with run history, run detail and test history, plus the `dashboard` command. Checked in a browser with made-up runs.
+- **2026-12-24:** Added local models through Ollama to the tool and the benchmark. Tested with a stand-in only.

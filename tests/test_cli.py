@@ -132,6 +132,17 @@ def test_check_makes_no_calls_and_shows_the_cost(monkeypatch: pytest.MonkeyPatch
     assert "$" in result.output
 
 
+def test_check_says_that_a_local_model_is_free(folder: Path) -> None:
+    for name in ("old", "new"):
+        (folder / f"{name}.yaml").write_text(
+            f"model: ollama/m\ntemplate: {name}\n", encoding="utf-8"
+        )
+    result = run("check")
+    assert result.exit_code == 0, result.output
+    assert "free, because the model runs on this computer" in result.output
+    assert "$" not in result.output
+
+
 def test_a_small_budget_warns_about_detection() -> None:
     generous = run("check")
     assert "Warning" not in generous.output

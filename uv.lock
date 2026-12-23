@@ -1047,6 +1047,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "anthropic" },
+    { name = "httpx2" },
     { name = "jinja2" },
     { name = "numpy" },
     { name = "pydantic" },
@@ -1077,6 +1078,7 @@ dev = [
 requires-dist = [
     { name = "anthropic", specifier = ">=2.25.0" },
     { name = "fastapi", marker = "extra == 'dashboard'", specifier = ">=0.168.4" },
+    { name = "httpx2", specifier = ">=2.18.1" },
     { name = "jinja2", specifier = ">=3.1.6" },
     { name = "numpy", specifier = ">=2.5.5" },
     { name = "pydantic", specifier = ">=2.14.4" },

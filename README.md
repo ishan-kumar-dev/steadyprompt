@@ -6,7 +6,7 @@ LLM answers change from run to run. A prompt that passes a test 90% of the time 
 
 ## Quickstart
 
-You need Python 3.13, [uv](https://docs.astral.sh/uv/) and access to the Claude API.
+You need Python 3.13, [uv](https://docs.astral.sh/uv/) and access to the Claude API, or [a free local model](#use-a-free-local-model).
 
 **1. Install.** From a copy of this repository:
 
@@ -37,6 +37,18 @@ steadyprompt report
 ```
 
 The example's changed prompt forgets to ask for JSON, so you should see a regression. `report` shows the failing outputs. Add `--html report.html` to `run` or `report` for a page you can share. Put the JSON instruction back in `prompts/triage.yaml` and run again.
+
+## Use a free local model
+
+You can test prompts without an API key, using a model on your own computer:
+
+1. Install [Ollama](https://ollama.com) and start it.
+2. Download a model, for example `ollama pull llama3.2:3b`.
+3. In both prompt files, set `model: ollama/llama3.2:3b` and remove Claude settings such as `output_config`.
+
+Your prompts stay on your computer, and models that run in Ollama's cloud are refused. The settings you can use are `max_tokens`, `temperature`, `top_k`, `top_p`, `min_p`, `num_ctx`, `num_gpu`, `num_thread`, `stop`, `repeat_penalty`, `repeat_last_n`, `presence_penalty`, `frequency_penalty`, `format` and `think`. If a prompt is too long for the model, raise `num_ctx`.
+
+A result only applies to the model you tested. A prompt that works on a local model can still behave differently on Claude.
 
 ## Use it on your own prompt
 

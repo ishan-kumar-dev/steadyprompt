@@ -132,6 +132,39 @@ def test_live_runs_can_be_resumed(tmp_path: Path) -> None:
     assert (len(found["approved"]), len(found["harmful"])) == (2, 1)
 
 
+def test_a_local_model_changes_only_the_model_and_settings() -> None:
+    claude, local = run.load()[1], run.load("ollama/llama3.2:3b")[1]
+    for name in run.VERSIONS:
+        assert local[name].template == claude[name].template
+        assert local[name].model == "ollama/llama3.2:3b"
+        assert local[name].settings == {"max_tokens": 1024}
+
+
+def test_each_model_keeps_its_own_answers_and_results() -> None:
+    assert run.places(run.CLAUDE) == (run.DATA, run.RESULTS)
+    data, results = run.places("ollama/llama3.2:3b")
+    assert data == run.DATA / "llama3.2-3b"
+    assert results.name == "benchmark-results-llama3.2-3b.md"
+
+
+def test_a_local_benchmark_is_free_and_gives_a_time(tmp_path: Path) -> None:
+    model = "ollama/llama3.2:3b"
+    free = FakeProvider(lambda _: 1.0)
+    provider = run.CappedProvider(free, 0, tmp_path)
+    asyncio.run(run.collect(provider, tmp_path, 1, 4, model))
+    text = run.estimate(tmp_path, model)
+    assert "$0.00" in text
+    assert "hours" in text
+
+
+def test_a_report_without_live_runs_says_what_was_not_measured(tmp_path: Path) -> None:
+    model = "ollama/llama3.2:3b"
+    asyncio.run(run.collect(FakeProvider(lambda _: 1.0), tmp_path, 5, 4, model))
+    text = run.report(tmp_path, model)
+    assert model in text
+    assert text.count("**Not measured**") == 4
+
+
 def test_every_suite_message_fits_every_prompt() -> None:
     suite, versions = run.load()
     assert len(suite.tests) == 20

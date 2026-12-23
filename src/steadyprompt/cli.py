@@ -20,7 +20,8 @@ from steadyprompt import __version__
 from steadyprompt.config import Config, ConfigError, load_config
 from steadyprompt.models import PromptVersion, Run, Sample, Suite
 from steadyprompt.providers.base import Provider
-from steadyprompt.providers.prices import DEFAULT_MAX_TOKENS, cost_ceiling
+from steadyprompt.providers.prices import DEFAULT_MAX_TOKENS, LOCAL_PREFIX, cost_ceiling
+from steadyprompt.providers.router import RoutingProvider
 from steadyprompt.reporters.json import to_json
 from steadyprompt.reporters.markdown import to_markdown
 from steadyprompt.reporters.summary import Outcome, cost_text, summarise
@@ -64,10 +65,7 @@ JsonOption = Annotated[str | None, typer.Option("--json", help="Write JSON here.
 
 
 def make_provider() -> Provider:
-    # Imported here because the SDK is slow to load and most commands do not need it.
-    from steadyprompt.providers.anthropic import AnthropicProvider
-
-    return AnthropicProvider()
+    return RoutingProvider()
 
 
 def _console(*, stderr: bool = False) -> Console:
@@ -168,7 +166,9 @@ def print_estimate(
         for case in suite.tests
     ]
     known = [c for c in ceilings if c is not None]
-    if len(known) == len(ceilings):
+    if all(v.model.startswith(LOCAL_PREFIX) for v in (baseline, candidate)):
+        cost = ", free, because the model runs on this computer"
+    elif len(known) == len(ceilings):
         limit = max(v.settings.get("max_tokens", DEFAULT_MAX_TOKENS) for v in (baseline, candidate))
         cost = f", {cost_text(max(known) * most)} if every reply used all {limit:,} tokens"
     else:
