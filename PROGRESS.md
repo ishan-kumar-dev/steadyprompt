@@ -2,13 +2,13 @@
 
 **Project:** Prompt regression testing tool (`steadyprompt`)
 **Plan:** [docs/plans/2026-12-23-prompt-regression-tool.md](docs/plans/2026-12-23-prompt-regression-tool.md)
-**Status:** Everything in the plan is built. Local models through Ollama were added so that the benchmark can run for free. A 600-call pilot on a local model worked, and the full collection is running. Nothing has called Claude or run on GitHub yet.
+**Status:** Everything in the plan is built. Local models through Ollama were added so that the benchmark can run for free. A 600-call pilot on a local model worked, and the full collection of 12,000 answers is done. Nothing has called Claude or run on GitHub yet.
 **Last updated:** 2026-12-24
 
 ## Next
 1. Finish tasks 11, 16 and 17: run against the live API, and time someone new to the tool (target: under 10 minutes)
 2. Finish task 21: push to GitHub, confirm CI passes there, then try a regression, an unchanged prompt and a fork in a test repository
-3. Task 22: finish the local collection (200 answers per test and prompt, about 1.7 hours), then the 130 live runs (about 15 hours, can be split over nights), then write the results page
+3. Task 22: do the 130 live runs (about 13 hours, can be split over nights), then write the results page
 4. Task 23: release (MIT licence added)
 
 ## Phases
@@ -53,7 +53,7 @@
 - [ ] 21. Action: built, tested in a simulated job, not yet run on GitHub
 
 ### Phase 6: Benchmark and release
-- [ ] 22. Known-effect benchmark (cost approval): benchmark local pilot done, full collection on `llama3.2:3b` started
+- [ ] 22. Known-effect benchmark (cost approval): benchmark local pilot done, full collection on `llama3.2:3b` done, live runs not started
 - [ ] 23. Release v1: package and changelog ready, waiting for tasks 21 and 22 and approval to publish
 
 ### Phase 7: Local dashboard
@@ -119,3 +119,4 @@
 - **2026-12-24:** Phase 7: built the read-only dashboard with run history, run detail and test history, plus the `dashboard` command. Checked in a browser with made-up runs.
 - **2026-12-24:** Added local models through Ollama to the tool and the benchmark. Tested with a stand-in only.
 - **2026-12-24:** Task 22: ran the 600-call pilot on `llama3.2:3b` for $0, about 0.5 seconds per answer. Approved 166 of 200 correct, reworded 163, harmful 102. Three tests already fail with the approved prompt. Started the full collection.
+- **2026-12-24:** Task 22: collected all 12,000 answers for $0. In replays, steadyprompt flagged 0.9% of unchanged suites, caught 100% of the 9 large drops and used 72-77% fewer calls than fixed runs. The reworded prompt really is worse on this model: three tests fell by 33 to 48 points. No sign of drift or linked answers.
